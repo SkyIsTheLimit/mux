@@ -1,0 +1,1 @@
+ALTER TABLE `coding_runs` ADD `continuation` text;

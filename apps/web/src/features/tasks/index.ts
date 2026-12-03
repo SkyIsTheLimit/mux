@@ -1,0 +1,6 @@
+export { KanbanBoard } from './kanban-board'
+export { NewTaskForm } from './new-task-form'
+export { createTaskActions } from './task-actions'
+export { TaskEditor } from './task-editor'
+export { TaskList } from './task-list'
+export type { TaskViewProps } from './use-task-groups'

@@ -1,0 +1,8 @@
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+# Preserve generated metadata and registry components as supplied.
+.cta.json
+migrations/meta/
+src/components/ui/
+src/routeTree.gen.ts

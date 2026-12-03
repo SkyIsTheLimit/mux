@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { listBotSkills, loadBotSkills } from "./bot-skills.ts";
+
+test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "mux-skills-"));
+  const previous = process.env.MUX_HUB_STATE;
+  process.env.MUX_HUB_STATE = join(root, "hub");
+  t.after(async () => {
+    if (previous === undefined) delete process.env.MUX_HUB_STATE;
+    else process.env.MUX_HUB_STATE = previous;
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function writeSkill(folder: string, body: string) {
+    await mkdir(folder, { recursive: true });
+    await writeFile(
+      join(folder, "SKILL.md"),
+      `---\nname: example\ndescription: Example skill\n---\n\n${body}\n`,
+    );
+  }
+
+  const shared = join(root, "skills", "review");
+  await writeSkill(shared, "Shared v1");
+  await writeSkill(
+    join(root, "hub", "bots", "one", "skills", "review"),
+    "Private instructions",
+  );
+
+  const initial = await listBotSkills("one", "mux", []);
+  assert.deepEqual(
+    initial.map(({ id, enabled }) => [id, enabled]),
+    [
+      ["builtin:mux/manage-tasks", true],
+      ["builtin:mux/delegate-coding-work", true],
+      ["builtin:mux/report-coding-run", true],
+      ["shared:review", false],
+      ["bot:review", false],
+    ],
+  );
+  const snapshot = await loadBotSkills("one", "mux", ["shared:review"]);
+  assert.match(snapshot.completion ?? "", /Preserve caveats/);
+  assert.equal(snapshot.read("bot:review"), undefined);
+  await writeSkill(shared, "Shared v2");
+  assert.equal(snapshot.read("shared:review"), "Shared v1");
+  assert.equal(
+    (await loadBotSkills("one", "mux", ["shared:review"])).read(
+      "shared:review",
+    ),
+    "Shared v2",
+  );
+  assert.equal(
+    (await loadBotSkills("two", null, ["bot:review"])).catalog.length,
+    0,
+  );
+});
+
+test("the model reads enabled skills on demand and completion receives reporting instructions without tools", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "mux-skills-model-"));
+  const previous = process.env.MUX_HUB_STATE;
+  process.env.MUX_HUB_STATE = join(root, "hub");
+  t.after(async () => {
+    if (previous === undefined) delete process.env.MUX_HUB_STATE;
+    else process.env.MUX_HUB_STATE = previous;
+    await rm(root, { recursive: true, force: true });
+  });
+  const { createOrchestrator } = await import("./index.ts");
+  const { MastraLanguageModelV2Mock, simulateReadableStream } =
+    await import("@mastra/core/test-utils/llm-mock");
+  let call = 0;
+  const model = new MastraLanguageModelV2Mock({
+    doStream: async ({ prompt, tools }) => {
+      const input = JSON.stringify(prompt);
+      const step = ++call;
+      if (step === 1) {
+        assert.match(input, /builtin:mux\/manage-tasks/);
+        assert.doesNotMatch(input, /Use searchTasks to check/);
+        assert.ok(
+          tools?.some(
+            (tool) => tool.type === "function" && tool.name === "readSkill",
+          ),
+        );
+      } else if (step === 2) {
+        assert.match(input, /Use searchTasks to check/);
+      } else {
+        assert.match(input, /Preserve caveats/);
+        assert.equal(tools?.length ?? 0, 0);
+      }
+      return {
+        stream: simulateReadableStream({
+          chunks: [
+            ...(step === 1
+              ? [
+                  {
+                    type: "tool-call" as const,
+                    toolCallId: "skill",
+                    toolName: "readSkill",
+                    input: '{"id":"builtin:mux/manage-tasks"}',
+                  },
+                ]
+              : [
+                  { type: "text-start" as const, id: "reply" },
+                  { type: "text-delta" as const, id: "reply", delta: "Done." },
+                  { type: "text-end" as const, id: "reply" },
+                ]),
+            {
+              type: "finish" as const,
+              finishReason: step === 1 ? "tool-calls" : "stop",
+              usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+            },
+          ],
+        }),
+      };
+    },
+  });
+  const botId = "test-mux";
+  const skills = await loadBotSkills(botId, "mux", []);
+  const reply = createOrchestrator(model, "Fixture bot.", botId);
+  for (const completion of [false, true]) {
+    const result = await reply({
+      runId: crypto.randomUUID(),
+      threadId: crypto.randomUUID(),
+      project: "Fixture",
+      prompt: completion ? "A coding run completed." : "Log a task.",
+      messages: [],
+      skills,
+      completion,
+      signal: AbortSignal.timeout(15000),
+    });
+    assert.equal(result.message, "Done.");
+  }
+  assert.equal(call, 3);
+});

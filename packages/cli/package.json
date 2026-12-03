@@ -1,0 +1,22 @@
+{
+  "name": "@mux/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "bin": {
+    "mux": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@mux/machine-gateway": "workspace:*",
+    "commander": "^14.0.0",
+    "ws": "^8.23.0",
+    "@mux/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

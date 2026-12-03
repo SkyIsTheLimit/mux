@@ -1,0 +1,774 @@
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  mkdtemp,
+  mkdir,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { createServer, request as forwardHttp } from "node:http";
+import { createServer as createProxy } from "node:https";
+import { connect } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { text } from "node:stream/consumers";
+import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import { test } from "node:test";
+import { machine, run } from "@mux/protocol";
+
+async function until<T>(read: () => T | Promise<T>, reason: string) {
+  for (let attempt = 0; attempt < 70; attempt += 1) {
+    const result = await read();
+    if (result) return result;
+    await delay(250);
+  }
+  throw new Error(reason);
+}
+
+function listenPort(server: ReturnType<typeof createServer>) {
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  return address.port;
+}
+
+const dev = process.env.MUX_TEST_DEV === "1";
+
+test(
+  `Hub and Satellite CLI fixture (${dev ? "dev" : "built"}): owner, installer, Pi, offline queue and reconnect`,
+  { timeout: 65_000 },
+  async (t) => {
+    const root = await mkdtemp(join(tmpdir(), "mux-int-"));
+    const project = join(root, "project");
+    const agent = join(root, "pi");
+    const envFile = join(root, "test.env");
+    await Promise.all([
+      mkdir(project),
+      mkdir(agent),
+      writeFile(
+        envFile,
+        dev
+          ? "OPENAI_API_KEY=fixture-key\nMUX_PI_PROVIDER=fixture\nMUX_PI_MODEL=local\nMUX_PI_REASONING=high\n"
+          : "",
+      ),
+    ]);
+    const calls: string[] = [];
+    let started = 0;
+    let waitingForSteer = false;
+    let sawSteer = false;
+    let taskToSubmit = "";
+    const fixture = createServer((req, res) => {
+      void (async () => {
+        const input = JSON.parse(await text(req));
+        const pi = req.url?.startsWith("/pi/");
+        calls.push(req.url ?? "");
+        if (!pi) {
+          const payload = JSON.stringify(input.input ?? input.messages);
+          if (payload.includes("Use the quick plan")) sawSteer = true;
+          else if (payload.includes("Plan while offline")) {
+            waitingForSteer = true;
+            // Keep the first model request inside the steering window.
+            await delay(2500);
+            if (res.destroyed) return;
+          }
+          const wantsRun = Boolean(
+            taskToSubmit && payload.includes("Start the fixture task"),
+          );
+          const toolCall =
+            wantsRun && !payload.includes("function_call_output");
+          const result = wantsRun
+            ? "Fixture run submitted"
+            : "Fixture planning reply";
+          if (req.url?.endsWith("/responses")) {
+            const item = toolCall
+              ? {
+                  type: "function_call",
+                  id: "fc_fixture",
+                  call_id: "call_fixture",
+                  name: "submitCodingRun",
+                  arguments: JSON.stringify({ taskId: taskToSubmit }),
+                  status: "completed",
+                }
+              : {
+                  type: "message",
+                  id: "msg_fixture",
+                  role: "assistant",
+                  status: "completed",
+                  content: [
+                    { type: "output_text", text: result, annotations: [] },
+                  ],
+                };
+            const response = {
+              id: "resp_fixture",
+              object: "response",
+              created_at: 1,
+              status: "completed",
+              model: input.model,
+              output: [item],
+              usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+            };
+            if (input.stream) {
+              res.writeHead(200, { "Content-Type": "text/event-stream" });
+              const event = (data: object) =>
+                "data: " + JSON.stringify(data) + "\n\n";
+              res.end(
+                [
+                  { type: "response.created", response },
+                  {
+                    type: "response.output_item.added",
+                    output_index: 0,
+                    item: toolCall
+                      ? { ...item, status: "in_progress", arguments: "" }
+                      : { ...item, status: "in_progress", content: [] },
+                  },
+                  ...(toolCall
+                    ? [
+                        {
+                          type: "response.function_call_arguments.delta",
+                          item_id: item.id,
+                          output_index: 0,
+                          delta: item.arguments,
+                        },
+                        {
+                          type: "response.function_call_arguments.done",
+                          item_id: item.id,
+                          output_index: 0,
+                          arguments: item.arguments,
+                        },
+                      ]
+                    : [
+                        {
+                          type: "response.output_text.delta",
+                          item_id: item.id,
+                          output_index: 0,
+                          content_index: 0,
+                          delta: result,
+                        },
+                      ]),
+                  { type: "response.output_item.done", output_index: 0, item },
+                  { type: "response.completed", response },
+                ]
+                  .map(event)
+                  .join(""),
+              );
+            } else
+              res
+                .writeHead(200, { "Content-Type": "application/json" })
+                .end(JSON.stringify(response));
+            return;
+          }
+          res.writeHead(200, { "Content-Type": "application/json" }).end(
+            JSON.stringify({
+              id: "chatcmpl_hub_fixture",
+              object: "chat.completion",
+              created: 1,
+              model: input.model,
+              choices: [
+                {
+                  index: 0,
+                  message: { role: "assistant", content: result },
+                  finish_reason: "stop",
+                },
+              ],
+              usage: {
+                prompt_tokens: 10,
+                completion_tokens: 5,
+                total_tokens: 15,
+              },
+            }),
+          );
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        const chunk = (delta: object, reason: string | null = null) =>
+          "data: " +
+          JSON.stringify({
+            id: "chatcmpl_fixture",
+            object: "chat.completion.chunk",
+            model: "local",
+            created: 1,
+            choices: [{ index: 0, delta, finish_reason: reason }],
+          }) +
+          "\n\n";
+        const toolResults = (input.messages as { role: string }[]).filter(
+          ({ role }) => role === "tool",
+        ).length;
+        if (toolResults < 2) {
+          if (!toolResults) started += 1;
+          const call = toolResults
+            ? {
+                name: "mux_publish_artifact",
+                arguments: JSON.stringify({ path: "fixture.md" }),
+              }
+            : {
+                name: "bash",
+                arguments: JSON.stringify({
+                  command:
+                    started === 1
+                      ? 'printf "%s\n" started >> attempts.txt; sleep 4; printf "%s\n" done > fixture.txt; printf "# Fixture report" > fixture.md'
+                      : "sleep 15",
+                }),
+              };
+          res.end(
+            chunk({
+              role: "assistant",
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "call_" + toolResults,
+                  type: "function",
+                  function: call,
+                },
+              ],
+            }) +
+              chunk({}, "tool_calls") +
+              "data: [DONE]\n\n",
+          );
+        } else {
+          res.end(
+            chunk({ role: "assistant", content: "Pi fixture finished." }) +
+              chunk({}, "stop") +
+              "data: [DONE]\n\n",
+          );
+        }
+      })().catch(() => res.writeHead(500).end());
+    }).listen(0, "127.0.0.1");
+    await once(fixture, "listening");
+    const fixtureOrigin = "http://127.0.0.1:" + listenPort(fixture);
+    const portProbe = createServer().listen(0, "127.0.0.1");
+    await once(portProbe, "listening");
+    const port = listenPort(portProbe);
+    await new Promise<void>((resolve) => portProbe.close(() => resolve()));
+    let origin = "http://127.0.0.1:" + port;
+    const cert = dev ? undefined : process.env.MUX_TEST_TLS_CERT;
+    const key = dev ? undefined : process.env.MUX_TEST_TLS_KEY;
+    if (cert && key) {
+      const proxy = createProxy(
+        { cert: await readFile(cert), key: await readFile(key) },
+        (req, res) => {
+          const target = forwardHttp(
+            {
+              host: "127.0.0.1",
+              port,
+              path: req.url,
+              method: req.method,
+              headers: {
+                ...req.headers,
+                host: "127.0.0.1:" + port,
+                "x-forwarded-proto": "https",
+                "x-forwarded-host": req.headers.host,
+              },
+            },
+            (upstream) => {
+              res.writeHead(upstream.statusCode ?? 502, upstream.headers);
+              upstream.pipe(res);
+            },
+          );
+          target.once("error", () => res.writeHead(502).end());
+          req.pipe(target);
+        },
+      ).listen(0, "127.0.0.1");
+      proxy.on("upgrade", (req, socket, head) => {
+        const target = connect(port, "127.0.0.1", () => {
+          const headers = Object.entries(req.headers).map(
+            ([name, value]) => name + ": " + value,
+          );
+          target.write(
+            "GET " +
+              req.url +
+              " HTTP/1.1\r\n" +
+              headers.join("\r\n") +
+              "\r\n\r\n",
+          );
+          target.write(head);
+          target.pipe(socket).pipe(target);
+        });
+        target.once("error", () => socket.destroy());
+        socket.once("error", () => target.destroy());
+      });
+      await once(proxy, "listening");
+      const address = proxy.address();
+      assert.ok(address && typeof address === "object");
+      origin = "https://127.0.0.1:" + address.port;
+      t.after(() => {
+        proxy.close();
+        proxy.closeAllConnections();
+      });
+    }
+    await writeFile(
+      join(agent, "models.json"),
+      JSON.stringify({
+        providers: {
+          fixture: {
+            baseUrl: fixtureOrigin + "/pi/v1",
+            api: "openai-completions",
+            apiKey: "fixture",
+            models: [{ id: "local", reasoning: true }],
+          },
+        },
+      }),
+    );
+
+    const cli = fileURLToPath(
+      new URL(dev ? "./dev-cli.ts" : "./index.ts", import.meta.url),
+    );
+    const username = dev ? "dev" : "fixture_owner";
+    const password = dev ? "dev" : "fixture-password";
+    function environment(role: "hub" | "satellite") {
+      return {
+        PATH: process.env.PATH,
+        NODE_EXTRA_CA_CERTS: process.env.NODE_EXTRA_CA_CERTS,
+        HOME: root,
+        MUX_STATE_DIR: join(root, role + "-state"),
+        MUX_ENV_FILE: envFile,
+        MUX_DEV_STATE_DIR: join(root, "dev-state"),
+        MUX_DEV_PORT: String(port),
+        PI_CODING_AGENT_DIR: agent,
+        PI_OFFLINE: "1",
+        OPENAI_API_KEY: dev ? undefined : "fixture-key",
+        OPENAI_BASE_URL: fixtureOrigin + "/hub/v1",
+        MUX_BOT_MODEL: "openai/gpt-4o-mini",
+        DO_NOT_TRACK: "1",
+      };
+    }
+
+    function mux(role: "hub" | "satellite", args: string[], input = "") {
+      return new Promise<string>((resolve, reject) => {
+        const child = execFile(
+          process.execPath,
+          [cli, ...args],
+          { env: environment(role), timeout: 25_000 },
+          (error, stdout, stderr) =>
+            error
+              ? reject(new Error(stderr || error.message))
+              : resolve(stdout),
+        );
+        child.stdin?.end(input);
+      });
+    }
+
+    const startHub = () => mux("hub", ["hub", "start"]);
+    const stopHub = () => mux("hub", ["hub", "stop"]);
+
+    t.after(async () => {
+      await Promise.allSettled([
+        mux("satellite", ["satellite", "stop"]),
+        stopHub(),
+      ]);
+      fixture.close();
+      fixture.closeAllConnections();
+      await rm(root, { force: true, recursive: true });
+    });
+
+    const initial = dev
+      ? await startHub()
+      : await mux(
+          "hub",
+          ["hub", "setup", "--port", String(port), "--url", origin],
+          "fixture_owner\nfixture-password\nfixture-password\n\n\n",
+        );
+    assert.ok(initial.includes(origin));
+    assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
+    assert.equal((await fetch(origin + "/api/machine")).status, 401);
+    const publicRegistration = await fetch(origin + "/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "outsider",
+        password: "password-fixture",
+        name: "Outsider",
+        email: "outsider@mux.invalid",
+      }),
+    });
+    assert.ok(publicRegistration.status >= 400);
+
+    const page = await (await fetch(origin)).text();
+    assert.match(page, /Sign in to Mux/);
+    if (!dev) {
+      const stylesheet = page.match(/\/assets\/[\w.-]+\.css/)?.[0];
+      assert.ok(stylesheet);
+      const css = await fetch(origin + stylesheet);
+      assert.equal(css.status, 200);
+      assert.match(css.headers.get("content-type") ?? "", /^text\/css/);
+      await css.arrayBuffer();
+    }
+    assert.equal(
+      (await fetch(origin + "/api/satellite/install/install.sh")).status,
+      401,
+    );
+    const setupAgain = await mux("hub", ["hub", "setup"]);
+    assert.ok(setupAgain.includes(origin));
+    const signIn = await fetch(origin + "/api/auth/sign-in/username", {
+      method: "POST",
+      headers: { origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username,
+        password,
+      }),
+    });
+    assert.equal(signIn.status, 200, await signIn.text());
+    if (!dev) {
+      const anotherOrigin =
+        "http://" + (process.env.MUX_TEST_LAN_HOST || "localhost") + ":" + port;
+      const login = await fetch(anotherOrigin + "/api/auth/sign-in/username", {
+        method: "POST",
+        headers: { origin: anotherOrigin, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: "fixture_owner",
+          password: "fixture-password",
+        }),
+      });
+      assert.equal(login.status, 200, await login.text());
+      const lanCookie = login.headers.getSetCookie()[0];
+      assert.doesNotMatch(lanCookie, /; Secure/i);
+      assert.equal(
+        (
+          await fetch(anotherOrigin + "/api/machine", {
+            headers: { cookie: lanCookie.split(";")[0] },
+          })
+        ).status,
+        200,
+      );
+    }
+    const sessionCookie = signIn.headers.getSetCookie()[0];
+    if (cert && key) assert.match(sessionCookie, /; Secure/i);
+    const cookie = sessionCookie.split(";")[0];
+    const auth = { cookie, origin, "Content-Type": "application/json" };
+    const workspacePage = await fetch(origin + "/", { headers: auth });
+    assert.equal(workspacePage.status, 200);
+    if (dev) assert.match(await workspacePage.text(), /Dev Workspace/);
+    const workspace = () =>
+      fetch(origin + "/api/machine", { headers: auth })
+        .then((result) => result.json())
+        .then((data) => machine.parse(data));
+    const submit = (suffix: string, body?: object) =>
+      fetch(origin + "/api/machine/" + suffix, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify(body ?? {}),
+      });
+    const eventCli = spawn(process.execPath, [cli, "hub", "events"], {
+      env: environment("hub"),
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const eventExit = once(eventCli, "exit");
+    t.after(() => {
+      eventCli.kill();
+    });
+    let eventStatus = "";
+    eventCli.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      eventStatus += chunk;
+    });
+    const eventLines: string[] = [];
+    createInterface({ input: eventCli.stdout }).on("line", (line) => {
+      eventLines.push(line);
+    });
+    await until(
+      () => eventStatus.includes("Listening for Hub events"),
+      "The event CLI did not connect.",
+    );
+    const posted = await submit("chat", { message: "Plan while offline" });
+    assert.equal(posted.status, 202);
+    await until(
+      () => waitingForSteer,
+      "The initial bot run did not reach the model.",
+    );
+    const steered = await submit("chat", { message: "Use the quick plan" });
+    assert.equal(steered.status, 202);
+    const chat = await until(async () => {
+      const state = (await workspace()).chat;
+      if (state?.error)
+        throw new Error(
+          state.error + " Fixture endpoints: " + calls.join(", "),
+        );
+      return state?.messages.length === 3 ? state.messages : undefined;
+    }, "The Hub did not save the fixture transcript.");
+    assert.deepEqual(
+      chat.map(({ content }) => content),
+      ["Plan while offline", "Use the quick plan", "Fixture planning reply"],
+    );
+
+    assert.ok(sawSteer, "The model did not receive the steering message.");
+    const botActivity = await fetch(origin + "/api/machine/activity", {
+      headers: auth,
+    }).then((response) => response.json());
+    assert.equal(
+      botActivity.filter((entry: { kind: string }) => entry.kind === "bot")
+        .length,
+      1,
+    );
+    const invite = await mux("hub", ["satellite", "invite"]);
+    const code = /\/invite#([\w-]{43})/.exec(invite)?.[1];
+    assert.ok(code);
+    assert.match(
+      await (await fetch(origin + "/invite")).text(),
+      /Set up a Mux Satellite/,
+    );
+    const bearer = { authorization: "Bearer " + code };
+    const installer = await fetch(
+      origin + "/api/satellite/install/install.sh",
+      { headers: bearer },
+    );
+    assert.match(
+      await installer.text(),
+      /Continue|confirmation|start the Satellite/,
+    );
+    const archive = await fetch(
+      origin + "/api/satellite/install/source.tar.gz",
+      { headers: bearer },
+    );
+    assert.equal(archive.status, 200);
+    const archiveFile = join(root, "satellite-source.tar.gz");
+    await writeFile(archiveFile, new Uint8Array(await archive.arrayBuffer()));
+    const contents = await new Promise<string>((resolve, reject) =>
+      execFile("tar", ["-tzf", archiveFile], (error, stdout) =>
+        error ? reject(error) : resolve(stdout),
+      ),
+    );
+    for (const source of [
+      "packages/cli/src/report-run.ts",
+      "packages/cli/src/satellite-commands.ts",
+      "packages/machine-gateway/src/runs/state.ts",
+      "packages/machine-gateway/src/runs/artifacts.ts",
+      "packages/machine-gateway/src/projects/git.ts",
+    ])
+      assert.ok(contents.split("\n").includes(source), source);
+    assert.doesNotMatch(contents, /\.test\.ts|\.env(?:$|\.)/m);
+    assert.match(
+      await mux(
+        "satellite",
+        [
+          "satellite",
+          "setup",
+          "--hub",
+          origin,
+          "--code",
+          code,
+          "--name",
+          "Fixture Satellite",
+          "--project",
+          project,
+          ...(dev ? [] : ["--model", "fixture/local"]),
+        ],
+        "y\n",
+      ),
+      /Satellite connected/,
+    );
+    assert.equal(
+      (
+        await fetch(origin + "/api/satellite/install/install.sh", {
+          headers: bearer,
+        })
+      ).status,
+      401,
+    );
+    const selected = await until(
+      async () => (await workspace()).projectId,
+      "The Satellite project did not register.",
+    );
+    const target = (await workspace()).machines?.find((machine) => machine.online);
+    assert.ok(target);
+    const workerId = crypto.randomUUID();
+    const custom = await submit("workers/custom", {
+      id: workerId,
+      machineId: target.id,
+      name: "Fixture Worker",
+      description: "A Satellite-local worker",
+      instructions: "Collect the result.",
+    });
+    assert.equal(custom.status, 201, await custom.clone().text());
+    assert.equal((await custom.json()).satelliteName, "Fixture Satellite");
+    const satelliteState = join(root, dev ? "dev-state" : "satellite-state", "satellite");
+    assert.equal(
+      await readFile(join(satelliteState, "workers", "custom", workerId, "AGENTS.md"), "utf8"),
+      "Collect the result.",
+    );
+    const catalog = await fetch(origin + "/api/machine/workers/custom", { headers: auth });
+    assert.equal(catalog.status, 200);
+    assert.deepEqual((await catalog.json()).workers.map((worker: { id: string }) => worker.id), [workerId]);
+    await mux("satellite", ["satellite", "stop"]);
+    await until(
+      async () => !(await workspace()).online,
+      "The Hub still sees a stopped Satellite as online.",
+    );
+    const created = await submit("tasks", {
+      title: "Fixture coding job",
+      description: "Run the fixture tool once.",
+      projectId: selected,
+    });
+    assert.equal(created.status, 201, await created.clone().text());
+    const { id: taskId } = await created.json();
+    taskToSubmit = taskId;
+    const built = await submit("chat", {
+      message: "Start the fixture task " + taskId,
+    });
+    assert.equal(built.status, 202);
+    const queued = await until(async () => {
+      const snapshot = await workspace();
+      if (snapshot.chat?.error) throw new Error(snapshot.chat.error);
+      return snapshot.chat?.messages.at(-1)?.content === "Fixture run submitted"
+        ? snapshot.runs.find((entry) => entry.taskId === taskId)
+        : undefined;
+    }, "The bot did not submit the task through its coding-run tool.");
+    assert.equal(queued.status, "queued");
+    assert.equal(queued.deliveryStatus, "pending");
+    assert.equal(started, 0);
+    await until(
+      () =>
+        eventLines.some((line) => line.includes('"topic":"codingRuns.all.create"')),
+      "The event CLI did not receive the coding run.",
+    );
+    const hubEvents = eventLines.map((line) => JSON.parse(line));
+    const expected = [
+      "chats.all.messageReceived",
+      "satellite.connected",
+      "satellite.disconnected",
+      "tasks.all.create",
+      "codingRuns.all.create",
+    ];
+    for (const topic of expected) {
+      const event = hubEvents.find((record) => record.topic === topic);
+      assert.ok(event, "Missing event: " + topic);
+      assert.ok(Number.isFinite(Date.parse(event.timestamp)));
+    }
+    assert.ok(
+      hubEvents.some(
+        (event) =>
+          event.topic === "chats.all.messageReceived" &&
+          event.scopedTopic === `chats.${event.payload.chatId}.messageReceived`,
+      ),
+    );
+    assert.doesNotMatch(eventLines.join("\n"), /Plan while offline|fixture-key/);
+    await stopHub();
+    assert.deepEqual(await eventExit, [0, null]);
+    await startHub();
+    const readRun = () =>
+      fetch(origin + "/api/machine/runs/" + queued.id, { headers: auth })
+        .then((response) => response.json())
+        .then((data) => run.parse(data));
+    assert.equal((await readRun()).status, "queued");
+    await mux("satellite", ["satellite", "start"]);
+    try {
+      await until(
+        async () => started === 1,
+        "The Satellite did not dispatch the queued run.",
+      );
+    } catch (error) {
+      for (const role of ["hub", "satellite"] as const) {
+        console.error(role, await mux(role, [role, "status"]));
+        const directory = join(root, dev ? "dev-state" : role + "-state", role);
+        console.error(
+          await readFile(join(directory, "service.log"), "utf8").catch(
+            () => "",
+          ),
+        );
+      }
+      console.error("run", await readRun(), "calls", calls);
+      throw error;
+    }
+    await stopHub();
+    await startHub();
+    const finished = await until(async () => {
+      const result = await readRun();
+      return ["completed", "stopped", "failed", "interrupted"].includes(
+        result.status,
+      )
+        ? result
+        : undefined;
+    }, "The Hub did not receive the Pi result.");
+    assert.equal(finished.status, "completed", JSON.stringify(finished));
+    assert.match(finished.result, /Pi fixture finished/);
+    assert.ok(finished.events.includes("Coding agent started on the selected Satellite"));
+    assert.equal(started, 1);
+    assert.equal(
+      (await readFile(join(project, "attempts.txt"), "utf8")).trim(),
+      "started",
+    );
+    assert.equal(
+      (await readFile(join(project, "fixture.txt"), "utf8")).trim(),
+      "done",
+    );
+    const state = await workspace();
+    assert.equal(state.chat?.tasks[0].status, "in_progress");
+    assert.equal(state.chat?.messages.at(-1)?.content, "Pi fixture finished.");
+    const files = await until(async () => {
+      const items = await fetch(origin + "/api/machine/artifacts", {
+        headers: auth,
+      }).then((response) => response.json());
+      return items.length ? items : undefined;
+    }, "The Hub did not import the Satellite artifact.");
+    assert.equal(files.length, 1);
+    assert.equal(
+      await (
+        await fetch(origin + "/api/machine/artifacts/" + files[0].id, {
+          headers: auth,
+        })
+      ).text(),
+      "# Fixture report",
+    );
+    const sessions = join(
+      root,
+      dev ? "dev-state" : "satellite-state",
+      "satellite",
+      "sessions",
+    );
+    const native = (await readdir(sessions, { recursive: true })).find(
+      (file) => file.includes(queued.id) && file.endsWith(".jsonl"),
+    );
+    assert.ok(native);
+    if (dev) {
+      const history = await readFile(join(sessions, native), "utf8");
+      assert.match(
+        history,
+        /"type":"model_change"[^\n]*"provider":"fixture","modelId":"local"/,
+      );
+      assert.match(
+        history,
+        /"type":"thinking_level_change"[^\n]*"thinkingLevel":"high"/,
+      );
+    }
+
+    const second = await submit("tasks", {
+      title: "Control fixture",
+      description: "Stop the second task.",
+      projectId: selected,
+    });
+    const { id: secondTask } = await second.json();
+    await until(
+      async () =>
+        (await workspace()).chat?.tasks.find((task) => task.id === secondTask)
+          ?.satelliteOnline,
+      "The task did not see its assigned Satellite online.",
+    );
+    const played = await submit("tasks/" + secondTask + "/build");
+    assert.equal(played.status, 201, await played.clone().text());
+    const secondRun = run.parse(await played.json());
+    assert.equal(
+      (await workspace()).chat?.tasks.find((task) => task.id === secondTask)
+        ?.status,
+      "in_progress",
+    );
+    await until(() => started === 2, "The control fixture did not start.");
+    const steer = await submit("runs/" + secondRun.id + "/control", {
+      action: "steer",
+      message: "Prefer a shorter task.",
+    });
+    assert.equal(steer.status, 204, await steer.text());
+    assert.equal(
+      (await submit("runs/" + secondRun.id + "/control", { action: "stop" }))
+        .status,
+      204,
+    );
+    await until(async () => {
+      const response = await fetch(
+        origin + "/api/machine/runs/" + secondRun.id,
+        { headers: auth },
+      );
+      return run.parse(await response.json()).status === "stopped";
+    }, "The Satellite did not report Stop.");
+  },
+);

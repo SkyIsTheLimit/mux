@@ -1,0 +1,163 @@
+import { fork, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { closeSync, lstatSync, mkdirSync, openSync, rmSync } from 'node:fs'
+import { createServer, request } from 'node:http'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
+import { createHubEventStreams } from './hub-events.ts'
+import { stateDirectory } from './state.ts'
+import type { Role } from './state.ts'
+
+export function privateDirectory(role: Role) {
+  const directory = stateDirectory(role)
+  mkdirSync(directory, { recursive: true, mode: 0o700 })
+  const info = lstatSync(directory)
+  if (
+    !info.isDirectory() ||
+    info.uid !== process.getuid?.() ||
+    (info.mode & 0o077) !== 0
+  )
+    throw new Error(
+      'Mux requires a state directory owned by you with mode 0700.',
+    )
+  return directory
+}
+
+function control(role: Role, method: 'GET' | 'POST') {
+  return new Promise<string | undefined>((resolve, reject) => {
+    const req = request(
+      {
+        socketPath: join(stateDirectory(role), 'control.sock'),
+        method,
+        agent: false,
+        signal: AbortSignal.timeout(8000),
+      },
+      (res) => {
+        res.setEncoding('utf8')
+        let body = ''
+        res.on('data', (chunk: string) => {
+          body += chunk
+        })
+        res.on('end', () => resolve(body))
+        res.on('error', reject)
+      },
+    )
+    req.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT' || error.code === 'ECONNREFUSED')
+        resolve(undefined)
+      else reject(error)
+    })
+    req.end()
+  })
+}
+
+export const processStatus = (role: Role) => control(role, 'GET')
+export const stopProcess = (role: Role) => control(role, 'POST')
+
+export async function startProcess(role: Role) {
+  const status = await processStatus(role)
+  if (status) return status
+  const directory = privateDirectory(role)
+  const log = openSync(join(directory, 'service.log'), 'a', 0o600)
+  const entry = fileURLToPath(new URL('./daemon.ts', import.meta.url))
+  if (role === 'satellite' && process.env.MUX_CLI_DEV === '1') {
+    // Node's watch supervisor needs to outlive the CLI's IPC connection.
+    const watcher = spawn(
+      process.execPath,
+      ['--watch', entry, role, '--managed-watch'],
+      { detached: true, stdio: ['ignore', log, log] },
+    )
+    closeSync(log)
+    watcher.unref()
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      if (watcher.exitCode !== null || watcher.signalCode !== null) break
+      const status = await processStatus(role)
+      if (status) return status
+      await delay(100)
+    }
+    watcher.kill()
+    throw new Error(
+      'Dev Satellite did not start. Check ' + join(directory, 'service.log'),
+    )
+  }
+  const child = fork(entry, [role], {
+    detached: true,
+    stdio: ['ignore', log, log, 'ipc'],
+    execArgv: [],
+  })
+  closeSync(log)
+  const timeout = new AbortController()
+  const ready = await Promise.race([
+    once(child, 'message').then(([result]) => result as { error?: string }),
+    once(child, 'exit').then(() => ({
+      error:
+        'Mux stopped during startup. Check ' + join(directory, 'service.log'),
+    })),
+    delay(
+      20_000,
+      { error: 'Mux startup timed out.' },
+      { ref: false, signal: timeout.signal },
+    ).then((result) => {
+      child.kill()
+      return result
+    }),
+  ]).finally(() => timeout.abort())
+  if (child.connected) child.disconnect()
+  child.unref()
+  if (ready.error) throw new Error(ready.error)
+  return (await processStatus(role)) ?? 'Started'
+}
+
+export async function manageProcess(
+  role: Role,
+  start: (
+    directory: string,
+  ) => Promise<{ status: () => string; stop: () => Promise<void> }>,
+  watched = false,
+) {
+  const directory = privateDirectory(role)
+  const lock = new DatabaseSync(join(directory, 'service.lock'), {
+    timeout: 100,
+  })
+  lock.exec('BEGIN IMMEDIATE')
+  const socketPath = join(directory, 'control.sock')
+  rmSync(socketPath, { force: true })
+  const service = await start(directory)
+  let stopping: Promise<void> | undefined
+  let stopRequested = false
+  const eventStreams = role === 'hub' ? createHubEventStreams() : undefined
+  const server = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/events' && eventStreams) {
+      eventStreams.open(res)
+      return
+    }
+    if (req.url !== '/') {
+      res.writeHead(404).end()
+      return
+    }
+    if (req.method === 'GET') res.end(service.status())
+    else if (req.method === 'POST') {
+      stopRequested = true
+      void stop().then(
+        () => res.end('Stopped'),
+        () => res.writeHead(500).end('Stop failed. Check the Mux service log.'),
+      )
+    } else res.writeHead(405).end()
+  })
+  function stop() {
+    return (stopping ??= service.stop().finally(() => {
+      eventStreams?.close()
+      server.close(() => {
+        lock.close()
+        if (watched && stopRequested) process.kill(process.ppid, 'SIGTERM')
+        process.exit(0)
+      })
+    }))
+  }
+  server.listen(socketPath)
+  await once(server, 'listening')
+  process.once('SIGTERM', () => void stop())
+  process.once('SIGINT', () => void stop())
+}

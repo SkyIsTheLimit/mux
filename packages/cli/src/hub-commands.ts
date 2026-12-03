@@ -1,0 +1,53 @@
+import type { Command } from "commander";
+import { startProcess } from "./process.ts";
+import { followHubEvents } from "./hub-events.ts";
+import { openHubState } from "./hub-state.ts";
+import { withPrompt } from "./prompt.ts";
+
+export function registerHubCommands(hub: Command, development: boolean) {
+  hub
+    .command("events")
+    .description("Stream all live Hub events until Ctrl+C")
+    .action(followHubEvents);
+
+  hub
+    .command("setup")
+    .description(
+      "Create the Hub owner and initial workspace, then start the Hub",
+    )
+    .option("--url <origin>", "canonical browser and Satellite URL")
+    .option("--port <port>", "Hub HTTP port", "3000")
+    .option("--no-start", "initialize without starting the detached Hub")
+    .action(async (options: { url?: string; port: string; start: boolean }) => {
+      if (development && options.start) {
+        console.log(await startProcess("hub"));
+        return;
+      }
+      const { readHubSettings, setupHub, seedDevelopmentHub } =
+        await openHubState();
+      let settings = await readHubSettings();
+      if (!settings && development) settings = await seedDevelopmentHub();
+      if (!settings) {
+        const port = Number(options.port);
+        const origin = options.url ?? `http://127.0.0.1:${port}`;
+        settings = await withPrompt(async (ask) => {
+          const username = await ask("Owner username: ");
+          const password = await ask("Owner password: ", true);
+          if (password !== (await ask("Confirm password: ", true)))
+            throw new Error("Passwords did not match.");
+          const name = (await ask("Workspace name [Personal]: ")) || "Personal";
+          const description = await ask("Workspace description (optional): ");
+          return setupHub({
+            username,
+            password,
+            name,
+            description,
+            origin,
+            port,
+          });
+        });
+      }
+      if (options.start) console.log(await startProcess("hub"));
+      console.log(settings.origin);
+    });
+}

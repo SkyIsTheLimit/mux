@@ -1,0 +1,90 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1795846732231,
+      "tag": "0000_mature_hardball",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795846761238,
+      "tag": "0001_workspace_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795847702053,
+      "tag": "0002_marvelous_ravenous",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795894582736,
+      "tag": "0003_sturdy_hellcat",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796012032301,
+      "tag": "0004_striped_maria_hill",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796098932242,
+      "tag": "0005_artifact_links_and_bot_configurations",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796146636326,
+      "tag": "0006_proposed_hub_erd",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796163909623,
+      "tag": "0007_rename_coding_run_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796166419001,
+      "tag": "0008_model_git_repositories",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796259938610,
+      "tag": "0009_bot_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796261991849,
+      "tag": "0010_run_continuation",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796271863714,
+      "tag": "0011_chat_mentions",
+      "breakpoints": true
+    }
+  ]
+}

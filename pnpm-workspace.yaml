@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  "@google/genai": false
+  protobufjs: false
+  esbuild: true
+  lightningcss: true
+  sharp: true
+  better-sqlite3: false

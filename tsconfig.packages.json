@@ -1,0 +1,15 @@
+{
+  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "types": ["node"],
+    "strict": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "jsx": "react-jsx"
+  }
+}
