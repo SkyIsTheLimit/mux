@@ -1,5 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+
 import type { ReactNode } from 'react'
+import { Maximize2Icon, Minimize2Icon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export function ActivityWindow({
   children,
@@ -10,6 +14,10 @@ export function ActivityWindow({
   label: string
   controls?: ReactNode
 }) {
+  const [maximized, setMaximized] = useState(false)
+  const toggleLabel = maximized
+    ? 'Restore activity window'
+    : 'Expand activity window'
   const overlay = useRef<HTMLDivElement>(null)
   const [controlHeight, setControlHeight] = useState(0)
   const hasControls = Boolean(controls)
@@ -28,11 +36,29 @@ export function ActivityWindow({
   return (
     <section
       aria-label={label}
-      className="relative h-[400px] min-w-0 shrink-0 overflow-hidden rounded-2xl border border-border"
+      data-activity-maximized={maximized}
+      className={cn(
+        'flex min-w-0 flex-col overflow-hidden border border-border/25 pt-12',
+        maximized
+          ? 'visible absolute inset-0 z-10 bg-background'
+          : 'relative h-100 rounded-lg',
+      )}
     >
+      <div className="absolute top-3 right-3 z-10">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => setMaximized((current) => !current)}
+        >
+          {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
+        </Button>
+      </div>
       <div
         tabIndex={0}
-        className="h-full overflow-y-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         style={hasControls ? { paddingBottom: controlHeight + 24 } : undefined}
       >
         {children}
@@ -41,7 +67,7 @@ export function ActivityWindow({
         <div
           ref={overlay}
           data-slot="activity-window-overlay"
-          className="pointer-events-none absolute inset-x-3 bottom-3 [&>*]:pointer-events-auto"
+          className="pointer-events-none absolute inset-x-3 bottom-3 *:pointer-events-auto"
         >
           {controls}
         </div>

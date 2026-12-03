@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { eq } from 'drizzle-orm'
 import { setupHub } from '../hub-config.server.ts'
-import { readActivity } from './activity.server.ts'
+import { readActivity, readBotRunActivity } from './activity.server.ts'
 import { startBotRun } from './bot-runs.server.ts'
 import { createChatMessages } from './chat-messages.server.ts'
 import { getHubDatabase } from './local.server.ts'
@@ -76,10 +76,33 @@ test('bot runs pin configurations and non-chat runs survive clearing chat', asyn
     false,
   )
 
+  assert.deepEqual(
+    await readBotRunActivity(db, identity.workspaceId, 'chat-run'),
+    {
+      trigger: 'chat_message',
+      input: 'Hello',
+      inputFromUser: true,
+      reply: null,
+    },
+  )
+  assert.equal(
+    await readBotRunActivity(db, crypto.randomUUID(), 'chat-run'),
+    undefined,
+  )
+
   await db
     .update(botRuns)
     .set({ replyMessageId: await chat.sendBot('An optional chat reply') })
     .where(eq(botRuns.id, 'manual-run'))
+  assert.deepEqual(
+    await readBotRunActivity(db, identity.workspaceId, 'manual-run'),
+    {
+      trigger: 'manual',
+      input: null,
+      inputFromUser: false,
+      reply: 'An optional chat reply',
+    },
+  )
   await chat.clear()
   const [persistedManual] = await db.select().from(botRuns)
   assert.equal(persistedManual.id, 'manual-run')

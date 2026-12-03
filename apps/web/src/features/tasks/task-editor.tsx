@@ -1,6 +1,7 @@
+import { FormFieldLabel } from '@/features/shared/form-field-label'
 import { useId, useState } from 'react'
 import { taskStatus } from '@mux/protocol'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import type { Machine, Task, TaskEdit } from '@mux/protocol'
 import { TaskForm } from './task-form'
@@ -44,7 +45,7 @@ export function TaskEditor({
   return (
     <TaskForm draft={draft} onClose={onClose}>
       <Field>
-        <FieldLabel htmlFor={statusId}>Status</FieldLabel>
+        <FormFieldLabel htmlFor={statusId}>Status</FormFieldLabel>
         <NativeSelect
           id={statusId}
           value={status}

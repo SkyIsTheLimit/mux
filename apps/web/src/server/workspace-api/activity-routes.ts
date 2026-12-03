@@ -13,6 +13,12 @@ export const activityRoutes = new Hono<WorkspaceApi>()
   .get('/activity', async (c) =>
     c.json(await c.env.service.activity(), 200, noCache),
   )
+  .get('/bot-runs/:id/activity', async (c) => {
+    const id = projectId.safeParse(c.req.param('id'))
+    if (!id.success) return c.notFound()
+    const activity = await c.env.service.botRunActivity(id.data)
+    return activity ? c.json(activity, 200, noCache) : c.notFound()
+  })
   .get('/artifacts', async (c) =>
     c.json(await c.env.service.artifacts(), 200, noCache),
   )
@@ -27,6 +33,11 @@ export const activityRoutes = new Hono<WorkspaceApi>()
     if (!id.success) return c.notFound()
     const run = await c.env.service.run(id.data)
     return run ? c.json(run, 200, noCache) : c.body(null, 404)
+  })
+  .get('/runs/:id/models', async (c) => {
+    const id = projectId.safeParse(c.req.param('id'))
+    if (!id.success) return c.notFound()
+    return c.json(await c.env.service.codingModels(id.data), 200, noCache)
   })
   .get('/runs/:id/session', async (c) => {
     const id = projectId.safeParse(c.req.param('id'))

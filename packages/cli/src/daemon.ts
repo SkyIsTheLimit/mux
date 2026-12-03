@@ -39,6 +39,7 @@ try {
           startHub: (clientRoot: string) => Promise<{
             origin: string
             stop: () => Promise<void>
+            connectedSatellites: () => Promise<string[]>
           }>
         }
       }

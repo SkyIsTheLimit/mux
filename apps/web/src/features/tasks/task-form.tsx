@@ -1,10 +1,11 @@
+import { FormFieldLabel } from '@/features/shared/form-field-label'
 import type { ReactNode } from 'react'
 import { useId } from 'react'
 import { CircleAlertIcon } from 'lucide-react'
 import type { useTaskDraft } from './use-task-draft'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
@@ -37,7 +38,7 @@ export function TaskForm({
   const roomy = appearance === 'roomy'
   return (
     <form
-      className="flex min-h-0 flex-col gap-5 overflow-y-auto"
+      className="flex min-h-0 flex-1 flex-col gap-5 [@media(max-height:640px)]:gap-2"
       onSubmit={(event) => {
         event.preventDefault()
         if (
@@ -50,60 +51,66 @@ export function TaskForm({
           void perform('save')
       }}
     >
-      {locked && (
-        <Alert>
-          <CircleAlertIcon />
-          <AlertDescription>
-            This task cannot be edited in its current status.
-          </AlertDescription>
-        </Alert>
-      )}
-      <FieldGroup className={roomy ? 'gap-[18px]' : undefined}>
-        <Field>
-          <FieldLabel htmlFor={`${id}-title`}>Title</FieldLabel>
-          <Input
-            id={`${id}-title`}
-            required
-            placeholder={roomy ? 'Enter a task title' : undefined}
-            className={roomy ? 'h-11 md:h-9' : undefined}
-            maxLength={120}
-            value={title}
-            disabled={locked || Boolean(pending)}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor={`${id}-description`}>Description</FieldLabel>
-          <Textarea
-            id={`${id}-description`}
-            required
-            maxLength={8000}
-            rows={4}
-            placeholder={roomy ? 'Add a description' : undefined}
-            className={roomy ? 'min-h-[88px] md:min-h-[94px]' : undefined}
-            value={description}
-            disabled={locked || Boolean(pending)}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </Field>
-        {children}
-      </FieldGroup>
-      {error && (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-      {confirmDelete && (
-        <Alert variant="destructive">
-          <CircleAlertIcon />
-          <AlertTitle>Delete this task?</AlertTitle>
-          <AlertDescription>
-            This also deletes its run history. Chat messages stay.
-          </AlertDescription>
-        </Alert>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="-m-1 flex min-h-0 flex-col gap-5 overflow-y-auto p-1">
+        {locked && (
+          <Alert>
+            <CircleAlertIcon />
+            <AlertDescription>
+              This task cannot be edited in its current status.
+            </AlertDescription>
+          </Alert>
+        )}
+        <FieldGroup
+          className={`[@media(max-height:640px)]:gap-2 [@media(max-height:640px)]:[&>[data-slot=field]]:gap-1 ${roomy ? 'gap-[18px]' : ''}`}
+        >
+          <Field>
+            <FormFieldLabel htmlFor={`${id}-title`}>Title</FormFieldLabel>
+            <Input
+              id={`${id}-title`}
+              required
+              placeholder={roomy ? 'Enter a task title' : undefined}
+              className={roomy ? 'h-11 md:h-9' : undefined}
+              maxLength={120}
+              value={title}
+              disabled={locked || Boolean(pending)}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FormFieldLabel htmlFor={`${id}-description`}>
+              Description
+            </FormFieldLabel>
+            <Textarea
+              id={`${id}-description`}
+              required
+              maxLength={8000}
+              rows={4}
+              placeholder={roomy ? 'Add a description' : undefined}
+              className="h-[clamp(4rem,12dvh,6rem)] field-sizing-fixed resize-none overflow-y-auto overscroll-contain"
+              value={description}
+              disabled={locked || Boolean(pending)}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </Field>
+          {children}
+        </FieldGroup>
+        {error && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+        {confirmDelete && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>Delete this task?</AlertTitle>
+            <AlertDescription>
+              This also deletes its run history. Chat messages stay.
+            </AlertDescription>
+          </Alert>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         {confirmDelete ? (
           <>
             <Button

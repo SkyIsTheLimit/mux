@@ -9,11 +9,12 @@ import {
   runRequest,
   runTranscriptOffset,
 } from "@mux/protocol";
-import { readPiSession } from "@mux/coding-worker";
+import { listCodingModels, readPiSession } from "@mux/coding-worker";
 import type { createRuns } from "./service.ts";
 
 export function runRoutes(runs: ReturnType<typeof createRuns>) {
   return new Hono()
+    .get("/models", async (c) => c.json(await listCodingModels()))
     .post(
       "/",
       bodyLimit({ maxSize: maxPromptRequestBytes + 1024 }),

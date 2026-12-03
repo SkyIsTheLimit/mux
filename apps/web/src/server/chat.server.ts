@@ -5,6 +5,7 @@ import {
 } from '@mux/bot-runtime'
 import type { Control, MessageMention, PromptImage, Run } from '@mux/protocol'
 import { createBotCoordinator } from './bot-coordinator.server.ts'
+import type { BotEventInput } from './bot-coordinator.server.ts'
 import { botTools } from './bot-tools.server.ts'
 import { botBelongsToChat, centralDispatch } from './central-dispatch.server.ts'
 import { markAbandonedChatRuns, startBotRun } from './db/bot-runs.server.ts'
@@ -23,9 +24,7 @@ export type BotDecision = ((
 ) => ReturnType<NativeBot>) &
   Partial<Pick<NativeBot, 'steer'>>
 
-type BotInput =
-  | { kind: 'chat_message'; messageId: string }
-  | { kind: 'event'; prompt: string }
+type BotInput = { kind: 'chat_message'; messageId: string } | BotEventInput
 
 type BotTurn = {
   kind: BotInput['kind']
@@ -70,7 +69,7 @@ function createBotChatRuntime(
     { version: number; instructions: string; decide: BotDecision } | undefined
   let active: BotTurn | undefined
   let error = ''
-  const queuedEvents: string[] = []
+  const queuedEvents: BotEventInput[] = []
   let queuedChat: { messageId: string; project?: RegisteredProject } | undefined
 
   async function readImages(ids: string[]) {
@@ -138,14 +137,13 @@ function createBotChatRuntime(
           project: turn.project?.name ?? 'No connected project',
           messages: addressed && recentMessage ? visible.slice(0, -1) : visible,
           ...(input.kind === 'event'
-            ? { prompt: input.prompt }
+            ? { prompt: input.prompt, triggerInstructions: input.instructions }
             : { prompt: addressed ?? fallback?.body }),
           ...(attachments.length > 0 && { attachments }),
           worktrees: turn.project?.worktrees,
           signal: turn.signal,
           skills,
-          completion: input.kind === 'event',
-          ...(input.kind === 'chat_message' && { tools }),
+          tools,
         })
         const next = await serial(async () => {
           if (active !== turn) return
@@ -261,16 +259,14 @@ function createBotChatRuntime(
       await deliver(messageId, project)
       if (active) return
     }
-    const prompt = queuedEvents.shift()
-    if (prompt === undefined) return
-    if (await botBelongsToChat(db, botId, chatId))
-      await start({ kind: 'event', prompt })
+    const event = queuedEvents.shift()
+    if (event && (await botBelongsToChat(db, botId, chatId))) await start(event)
   }
 
   return {
     deliver,
-    async deliverCompletion(prompt: string) {
-      queuedEvents.push(prompt)
+    async deliverEvent(event: BotEventInput) {
+      queuedEvents.push(event)
       if (!active) await startNextInput()
     },
     abort() {
@@ -327,8 +323,7 @@ export async function createWorkspaceChat(
     (messageId) => {
       needsResponderMessageId = messageId
     },
-    (botId, prompt) =>
-      serial(() => runtimeFor(botId).deliverCompletion(prompt)),
+    (botId, event) => serial(() => runtimeFor(botId).deliverEvent(event)),
   )
   const offChat = coordinator.subscribe()
   const offCompletions = coordinator.subscribeToCompletions()

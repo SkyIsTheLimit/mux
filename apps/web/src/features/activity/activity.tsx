@@ -8,7 +8,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
-import { BotActivity } from './bot-activity'
+import { BotRunActivity } from './bot-run-activity'
 import { CodingAgentActivity } from './coding-agent-activity'
 
 const activityFilters = {
@@ -85,64 +85,69 @@ export function Activity({
   return (
     <section
       aria-label="Activity timeline"
-      className="flex min-h-0 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-6"
+      className="relative min-h-0 flex-1 overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-2xl">
-        <ToggleGroup
-          aria-label="Filter activity"
-          className="flex-wrap"
-          variant="outline"
-          size="sm"
-          value={[filter]}
-          onValueChange={([next]) => {
-            if (next) setFilter(next)
-          }}
-        >
-          {Object.entries(activityFilters).map(([value, label]) => (
-            <ToggleGroupItem key={value} value={value}>
+      <div className="flex h-full flex-col gap-6 overflow-y-auto px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] has-[[data-activity-maximized=true]]:invisible md:px-6">
+        <div className="mx-auto w-full max-w-2xl">
+          <ToggleGroup
+            aria-label="Filter activity"
+            className="flex-wrap"
+            variant="outline"
+            size="sm"
+            value={[filter]}
+            onValueChange={([next]) => {
+              if (next) setFilter(next)
+            }}
+          >
+            {Object.entries(activityFilters).map(([value, label]) => (
+              <ToggleGroupItem key={value} value={value}>
+                {label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+        {groups.size === 0 && (
+          <Empty role="status">
+            <EmptyHeader>
+              <EmptyTitle>
+                {data.length
+                  ? 'No activity matches this filter'
+                  : 'No activity yet'}
+              </EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {Array.from(groups, ([label, sessions]) => (
+          <section key={label} className="mx-auto w-full max-w-2xl">
+            <h2 className="mb-3 text-sm font-normal text-muted-foreground/50">
               {label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      {groups.size === 0 && (
-        <Empty role="status">
-          <EmptyHeader>
-            <EmptyTitle>
-              {data.length
-                ? 'No activity matches this filter'
-                : 'No activity yet'}
-            </EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      )}
-      {Array.from(groups, ([label, sessions]) => (
-        <section key={label} className="mx-auto w-full max-w-2xl">
-          <h2 className="mb-3 text-sm font-normal text-muted-foreground/50">
-            {label}
-          </h2>
-          <ol>
-            {sessions.map((entry) =>
-              entry.kind === 'bot' ? (
-                <BotActivity key={entry.kind + entry.id} entry={entry} />
-              ) : (
-                <CodingAgentActivity
-                  key={entry.kind + entry.id}
-                  entry={entry}
-                  expanded={expanded === entry.id}
-                  onToggle={() =>
+            </h2>
+            <ol>
+              {sessions.map((entry) => {
+                const key = entry.kind + entry.id
+                const controls = {
+                  entry,
+                  expanded: expanded === key,
+                  onToggle: () =>
                     setExpanded((current) =>
-                      current === entry.id ? undefined : entry.id,
-                    )
-                  }
-                  busy={busy}
-                  onControl={onControl}
-                />
-              ),
-            )}
-          </ol>
-        </section>
-      ))}
+                      current === key ? undefined : key,
+                    ),
+                }
+                return entry.kind === 'bot' ? (
+                  <BotRunActivity key={key} {...controls} />
+                ) : (
+                  <CodingAgentActivity
+                    key={key}
+                    {...controls}
+                    busy={busy}
+                    onControl={onControl}
+                  />
+                )
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
     </section>
   )
 }

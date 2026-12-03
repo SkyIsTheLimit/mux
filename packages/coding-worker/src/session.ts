@@ -21,6 +21,23 @@ import {
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+function createModelRuntime(agentDir: string) {
+  return ModelRuntime.create({
+    authPath: join(agentDir, "auth.json"),
+    modelsPath: join(agentDir, "models.json"),
+  });
+}
+
+function modelId(model: { provider: string; id: string }) {
+  return model.provider + "/" + model.id;
+}
+
+export async function listCodingModels() {
+  const runtime = await createModelRuntime(getAgentDir());
+  const available = await runtime.getAvailable();
+  return available.map((model) => ({ id: modelId(model), name: model.name }));
+}
+
 export async function openCodingSession(
   folder: string,
   runId: string,
@@ -29,6 +46,7 @@ export async function openCodingSession(
   publishArtifact?: (file: CodingArtifact) => string | undefined,
   resume = false,
   searchWeb?: WebSearch,
+  selectedModel?: string,
 ) {
   const agentDir = getAgentDir();
   const settings = SettingsManager.create(folder, agentDir);
@@ -124,11 +142,13 @@ export async function openCodingSession(
       : undefined,
   });
   await loader.reload();
-  const modelRuntime = await ModelRuntime.create({
-    authPath: join(agentDir, "auth.json"),
-    modelsPath: join(agentDir, "models.json"),
-  });
-  const selection = model
+  const modelRuntime = await createModelRuntime(agentDir);
+  const chosen = selectedModel
+    ? (await modelRuntime.getAvailable()).find((item) => modelId(item) === selectedModel)
+    : undefined;
+  if (selectedModel && !chosen)
+    throw new Error("The selected model is no longer available on this Satellite.");
+  const selection = !selectedModel && model
     ? resolveCliModel({ cliModel: model, modelRuntime })
     : undefined;
   if (selection?.error) throw new Error(selection.error);
@@ -148,7 +168,7 @@ export async function openCodingSession(
     settingsManager: settings,
     resourceLoader: loader,
     modelRuntime,
-    model: selection?.model,
+    model: chosen ?? selection?.model,
     thinkingLevel: selection?.thinkingLevel,
     sessionManager,
   });

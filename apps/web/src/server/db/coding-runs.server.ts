@@ -340,6 +340,9 @@ export async function readRuns(
       continuationId: sql<
         string | null
       >`json_extract(${codingRuns.continuation}, '$.id')`,
+      model: sql<
+        string | null
+      >`json_extract(${codingRuns.continuation}, '$.model')`,
     })
     .from(codingRuns)
     .innerJoin(tasks, eq(tasks.id, codingRuns.taskId))
@@ -376,6 +379,7 @@ export async function readRuns(
     return {
       ...row,
       continuationId: row.continuationId ?? undefined,
+      model: row.model ?? undefined,
       prompt:
         related.find((event) => event.kind === 'prompt')?.payload ?? row.prompt,
       result: related.find((event) => event.kind === 'result')?.payload ?? '',

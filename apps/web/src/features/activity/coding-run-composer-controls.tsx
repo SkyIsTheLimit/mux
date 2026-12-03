@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+
 import { InputGroupButton } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { usePromptComposer } from '@/features/prompt-composer'
@@ -37,7 +38,6 @@ export function CodingRunComposerControls({
       <InputGroupButton
         type="button"
         size="icon-sm"
-        variant="destructive"
         aria-label="Stop run"
         title="Stop run"
         disabled={sending}

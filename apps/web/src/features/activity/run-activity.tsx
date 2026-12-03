@@ -1,17 +1,19 @@
-import { useState } from 'react'
-import { CircleAlertIcon } from 'lucide-react'
-import { run as runSchema } from '@mux/protocol'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
-import type { Control } from '@mux/protocol'
 import { Alert, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { CodingRunComposerControls } from './coding-run-composer-controls'
-import type { CodingRunPromptAction } from './coding-run-composer-controls'
-import { ActivityWindow } from './activity-window'
-import { RunTranscript } from './run-transcript'
-import { Spinner } from '@/components/ui/spinner'
 import { PromptComposer, SendButton } from '@/features/prompt-composer'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { ActivityWindow } from './activity-window'
+import { Button } from '@/components/ui/button'
+import { CircleAlertIcon } from 'lucide-react'
+import { CodingRunComposerControls } from './coding-run-composer-controls'
+import { CodingRunModelSelector } from './coding-run-model-selector'
+import type { CodingRunPromptAction } from './coding-run-composer-controls'
+import type { Control } from '@mux/protocol'
+import { CodingAgentRunActivity } from './coding-agent-run-activity'
+import { Spinner } from '@/components/ui/spinner'
+import { run as runSchema } from '@mux/protocol'
+import { useState } from 'react'
+import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 
 export function RunActivity({
   id,
@@ -26,6 +28,7 @@ export function RunActivity({
   const [submittedFrom, setSubmittedFrom] = useState<string | null>()
   const [action, setAction] = useState<CodingRunPromptAction>('followUp')
   const [draft, setDraft] = useState('')
+  const [model, setModel] = useState<string>()
   const request = useWorkspaceRequest()
   const client = useQueryClient()
   const { data: run, error } = useQuery({
@@ -44,16 +47,21 @@ export function RunActivity({
   })
   if (!run)
     return (
-      <ActivityWindow label="Coding run session">
-        {error ? (
-          <Alert variant="destructive">
-            <CircleAlertIcon />
-            <AlertTitle>{error.message}</AlertTitle>
-          </Alert>
-        ) : (
-          <Spinner aria-label="Loading coding run" />
-        )}
-      </ActivityWindow>
+      <section
+        aria-label="Run activity"
+        className="flex flex-col gap-3 border-t pt-1"
+      >
+        <ActivityWindow label="Coding run session">
+          {error ? (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertTitle>{error.message}</AlertTitle>
+            </Alert>
+          ) : (
+            <Spinner aria-label="Loading coding run" />
+          )}
+        </ActivityWindow>
+      </section>
     )
   const waitingForContinuation =
     run.status === 'completed' && submittedFrom === (run.continuationId ?? null)
@@ -78,7 +86,7 @@ export function RunActivity({
   }
   const controls = composerMode ? (
     <PromptComposer
-      className="mx-auto w-full md:max-w-[389px]"
+      className="mx-auto w-full md:max-w-97.25"
       text={draft}
       onChange={setDraft}
       label={
@@ -102,6 +110,7 @@ export function RunActivity({
                 action: composerMode,
                 continuationId: run.continuationId ?? null,
                 message,
+                ...(composerMode === 'continue' && model && { model }),
                 ...(attachments.length && { attachments }),
               })
               if (ok) {
@@ -120,7 +129,16 @@ export function RunActivity({
             }
       }
     >
-      <div className="absolute inset-x-2 bottom-2 flex justify-end">
+      <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+        <CodingRunModelSelector
+          runId={run.id}
+          value={
+            composerMode === 'continue' || waitingForContinuation
+              ? model
+              : run.model
+          }
+          onChange={composerMode === 'continue' && !busy ? setModel : undefined}
+        />
         {composerMode === 'continue' ? (
           <SendButton />
         ) : (
@@ -136,7 +154,10 @@ export function RunActivity({
     <Button
       variant="outline"
       disabled={busy}
-      onClick={() => setContinuing(true)}
+      onClick={() => {
+        setModel(run.model)
+        setContinuing(true)
+      }}
     >
       Continue
     </Button>
@@ -145,13 +166,13 @@ export function RunActivity({
   return (
     <section
       aria-label="Run activity"
-      className="flex flex-col gap-3 border-t pt-3"
+      className="flex flex-col gap-3 border-t pt-1"
     >
-      {run.status === 'queued' && run.deliveryStatus === 'pending' && (
-        <span className="sr-only">Waiting for Satellite</span>
-      )}
       <ActivityWindow label="Coding run session" controls={controls}>
-        <RunTranscript run={run} />
+        {run.status === 'queued' && run.deliveryStatus === 'pending' && (
+          <span className="sr-only">Waiting for Satellite</span>
+        )}
+        <CodingAgentRunActivity run={run} />
       </ActivityWindow>
     </section>
   )

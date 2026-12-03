@@ -91,6 +91,13 @@ export function createMachineProjects(db: Database, workspaceId: string) {
         : project
       await rememberProject(db, workspaceId, current)
     },
+    async codingModels(id: string) {
+      const run = await assignedRun(db, id, { workspaceId })
+      if (!run) throw new GatewayRejected('This run is not available.', 404)
+      const gateway = satelliteClient(run.target.machineId)
+      if (!gateway) throw new GatewayRejected('The Satellite is offline.')
+      return gateway.codingModels()
+    },
     async nativeSession(id: string, offset: number) {
       const run = await assignedRun(db, id, { workspaceId })
       if (!run || (run.entry.status === 'queued' && !run.entry.continuation))
@@ -137,6 +144,7 @@ export function createMachineProjects(db: Database, workspaceId: string) {
             requestedAt: Date.now(),
             message: command.message,
             attachments: command.attachments,
+            ...(command.model && { model: command.model }),
           }))
         )
           throw new GatewayRejected(

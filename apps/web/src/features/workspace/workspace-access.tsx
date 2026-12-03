@@ -20,7 +20,7 @@ export function WorkspaceAccess() {
           <EmptyHeader>
             <EmptyTitle>Mux is unavailable</EmptyTitle>
             <EmptyDescription>
-              Run mux hub setup on the Hub device.
+              Run mux install hub on the Hub device.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

@@ -1,17 +1,20 @@
 import type { Command } from "commander";
 import { startProcess } from "./process.ts";
 import { followHubEvents } from "./hub-events.ts";
+import { installSatellite } from "./satellite-commands.ts";
 import { openHubState } from "./hub-state.ts";
 import { withPrompt } from "./prompt.ts";
 
-export function registerHubCommands(hub: Command, development: boolean) {
+export function registerHubCommands(hub: Command) {
   hub
     .command("events")
     .description("Stream all live Hub events until Ctrl+C")
     .action(followHubEvents);
+}
 
-  hub
-    .command("setup")
+export function registerHubInstall(install: Command, development: boolean) {
+  install
+    .command("hub")
     .description(
       "Create the Hub owner and initial workspace, then start the Hub",
     )
@@ -19,13 +22,10 @@ export function registerHubCommands(hub: Command, development: boolean) {
     .option("--port <port>", "Hub HTTP port", "3000")
     .option("--no-start", "initialize without starting the detached Hub")
     .action(async (options: { url?: string; port: string; start: boolean }) => {
-      if (development && options.start) {
-        console.log(await startProcess("hub"));
-        return;
-      }
       const { readHubSettings, setupHub, seedDevelopmentHub } =
         await openHubState();
       let settings = await readHubSettings();
+      const newlyInstalled = !settings;
       if (!settings && development) settings = await seedDevelopmentHub();
       if (!settings) {
         const port = Number(options.port);
@@ -49,5 +49,20 @@ export function registerHubCommands(hub: Command, development: boolean) {
       }
       if (options.start) console.log(await startProcess("hub"));
       console.log(settings.origin);
+
+      if (!newlyInstalled || !options.start || !process.stdin.isTTY) return;
+      const { readPairing } = await import("./satellite.ts");
+      if (readPairing()) return;
+      const approved = await withPrompt(async (ask) =>
+        /^y(?:es)?$/i.test(
+          await ask("Install a Satellite on this computer? [y/N]: "),
+        ),
+      );
+      if (approved)
+        await installSatellite(
+          { start: true },
+          development,
+          `http://127.0.0.1:${settings.port}`,
+        );
     });
 }

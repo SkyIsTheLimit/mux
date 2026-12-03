@@ -6,7 +6,7 @@ import {
 } from './db/artifacts.server.ts'
 import { createBotProfileStore } from './db/bot-profile.server.ts'
 import type { BotProfile } from './db/bot-profile.server.ts'
-import { readActivity } from './db/activity.server.ts'
+import { readActivity, readBotRunActivity } from './db/activity.server.ts'
 import { readRuns } from './db/coding-runs.server.ts'
 import type { BotDecision } from './chat.server.ts'
 import type {
@@ -78,11 +78,7 @@ export async function createWorkspaceService(
     snapshot: () =>
       serial(async () => {
         const snapshot = await machine.snapshot()
-        const tasks = await readProjectTasks(
-          db,
-          workspaceId,
-          snapshot.projectId,
-        )
+        const tasks = await readProjectTasks(db, workspaceId)
         return {
           ...snapshot,
           chat: {
@@ -101,11 +97,13 @@ export async function createWorkspaceService(
         }
       }),
     activity: () => readActivity(db, workspace),
+    botRunActivity: (id: string) => readBotRunActivity(db, workspaceId, id),
     artifacts: () => listArtifacts(db, workspaceId),
     download: (id: string, thumbnail: boolean) => store.download(id, thumbnail),
     run: async (id: string) =>
       (await readRuns(db, workspaceId, undefined, id)).at(0),
     runTranscript: machine.nativeSession,
+    codingModels: machine.codingModels,
     createTask: (input: NewTask) =>
       serial(() => createTask(db, workspaceId, input)),
     folders: machine.folders,

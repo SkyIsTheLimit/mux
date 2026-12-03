@@ -42,7 +42,7 @@ rm "$staging/source.tar.gz"
 mkdir "$base/satellite-install"
 mv "$staging"/* "$staging"/.pnpm-store "$base/satellite-install/"
 printf '%s\n' "Run later: node \"$base/satellite-install/packages/cli/src/index.ts\" satellite status"
-printf 'y\n' | MUX_STATE_DIR="$base" node "$base/satellite-install/packages/cli/src/index.ts" satellite setup --hub "$origin" --name "$(hostname)" --code "$code"
+printf 'y\n' | MUX_STATE_DIR="$base" node "$base/satellite-install/packages/cli/src/index.ts" install satellite --hub "$origin" --name "$(hostname)" --code "$code"
 `
 
 export async function installerResponse(request: Request, file: string) {

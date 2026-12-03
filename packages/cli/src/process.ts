@@ -25,12 +25,13 @@ export function privateDirectory(role: Role) {
   return directory
 }
 
-function control(role: Role, method: 'GET' | 'POST') {
+function control(role: Role, method: 'GET' | 'POST', path = '/') {
   return new Promise<string | undefined>((resolve, reject) => {
     const req = request(
       {
         socketPath: join(stateDirectory(role), 'control.sock'),
         method,
+        path,
         agent: false,
         signal: AbortSignal.timeout(8000),
       },
@@ -40,7 +41,11 @@ function control(role: Role, method: 'GET' | 'POST') {
         res.on('data', (chunk: string) => {
           body += chunk
         })
-        res.on('end', () => resolve(body))
+        res.on('end', () => {
+          if (path === '/' || res.statusCode === 200) resolve(body)
+          else if (res.statusCode === 404) resolve(undefined)
+          else reject(new Error('Could not read connected Satellites.'))
+        })
         res.on('error', reject)
       },
     )
@@ -55,6 +60,11 @@ function control(role: Role, method: 'GET' | 'POST') {
 
 export const processStatus = (role: Role) => control(role, 'GET')
 export const stopProcess = (role: Role) => control(role, 'POST')
+
+export async function connectedSatellites() {
+  const response = await control('hub', 'GET', '/satellites')
+  return response === undefined ? undefined : (JSON.parse(response) as string[])
+}
 
 export async function startProcess(role: Role) {
   const status = await processStatus(role)
@@ -112,9 +122,11 @@ export async function startProcess(role: Role) {
 
 export async function manageProcess(
   role: Role,
-  start: (
-    directory: string,
-  ) => Promise<{ status: () => string; stop: () => Promise<void> }>,
+  start: (directory: string) => Promise<{
+    status: () => string
+    stop: () => Promise<void>
+    connectedSatellites?: () => Promise<string[]>
+  }>,
   watched = false,
 ) {
   const directory = privateDirectory(role)
@@ -131,6 +143,21 @@ export async function manageProcess(
   const server = createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/events' && eventStreams) {
       eventStreams.open(res)
+      return
+    }
+    if (
+      role === 'hub' &&
+      req.method === 'GET' &&
+      req.url === '/satellites' &&
+      service.connectedSatellites
+    ) {
+      void service.connectedSatellites().then(
+        (names) =>
+          res
+            .writeHead(200, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify(names)),
+        () => res.writeHead(500).end(),
+      )
       return
     }
     if (req.url !== '/') {

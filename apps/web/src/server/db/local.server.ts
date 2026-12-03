@@ -93,7 +93,7 @@ export function getHubDatabase() {
     const directory = process.env.MUX_HUB_STATE
     if (!directory) throw new Error('Start the Hub with mux hub start.')
     mkdirSync(directory, { recursive: true, mode: 0o700 })
-    return connectDatabase(join(directory, 'hub.sqlite'), 'hub-migrations')
+    return connectDatabase(join(directory, 'hub.sqlite'), 'migrations')
   })().catch((error) => {
     database = undefined
     throw error

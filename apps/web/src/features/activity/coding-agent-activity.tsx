@@ -1,14 +1,15 @@
+import { Alert, AlertTitle } from '@/components/ui/alert'
 import {
   AlertTriangleIcon,
   ChevronDownIcon,
   PaperclipIcon,
   TerminalIcon,
 } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
 import type { Control, Session } from '@mux/protocol'
-import { Alert, AlertTitle } from '@/components/ui/alert'
-import { buttonVariants } from '@/components/ui/button'
-import { statusIcon } from './activity-status'
+
 import { RunActivity } from './run-activity'
+import { RunStatusButton } from './run-status-button'
 
 export function CodingAgentActivity({
   entry,
@@ -25,7 +26,6 @@ export function CodingAgentActivity({
 }) {
   const detailsId = `activity-run-${entry.id}`
 
-  const Status = statusIcon[entry.status]
   const startedAt = new Date(entry.updatedAt ?? entry.startedAt)
 
   return (
@@ -35,46 +35,33 @@ export function CodingAgentActivity({
         aria-hidden="true"
       >
         <div className="flex h-2 w-px bg-border group-first/run:invisible" />
-        <span className="grid size-7 shrink-0 place-items-center rounded-full border bg-muted">
-          <TerminalIcon className="size-3.5 text-muted-foreground" />
+        <span className="grid size-7 shrink-0 place-items-center rounded-full border border-border/25 bg-muted/25">
+          <TerminalIcon className="size-4 text-muted-foreground" />
         </span>
         <div className="w-px grow bg-border group-last/run:invisible" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 border-b border-border py-2 group-last/run:border-0">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0">
-            <span className="sr-only">Coding session, {entry.status}</span>
-            <Status
-              aria-hidden="true"
-              className={
-                entry.status === 'completed'
-                  ? 'size-4 text-green-600 dark:text-green-400'
-                  : entry.status === 'failed'
-                    ? 'size-4 text-destructive'
-                    : 'size-4 text-muted-foreground motion-reduce:animate-none'
-              }
-            />
-          </span>
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            aria-label={`CODING AGENT / ${entry.title}`}
-            title={entry.title}
-            className="group/title flex min-h-7 min-w-0 flex-1 items-center gap-1 rounded-sm text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <span className="shrink-0 text-muted-foreground/50">
-              CODING AGENT /
-            </span>
-            <span className="min-w-0 truncate text-foreground/75 group-hover/title:text-foreground">
-              {entry.title}
-            </span>
-            <ChevronDownIcon
-              aria-hidden="true"
-              className="size-3 shrink-0 text-muted-foreground group-aria-expanded/title:rotate-180"
-            />
-          </button>
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onToggle}
+              aria-expanded={expanded}
+              aria-controls={detailsId}
+              title={entry.title}
+              className="group/title min-w-0 shrink justify-start text-left font-normal"
+            >
+              <span className="min-w-0 truncate text-foreground/75 group-hover/title:text-foreground">
+                {entry.title}
+              </span>
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="size-4 shrink-0 text-muted-foreground group-aria-expanded/title:rotate-180"
+              />
+            </Button>
+            <RunStatusButton status={entry.status} />
+          </div>
           <time
             dateTime={startedAt.toISOString()}
             className="shrink-0 text-xs text-muted-foreground tabular-nums"

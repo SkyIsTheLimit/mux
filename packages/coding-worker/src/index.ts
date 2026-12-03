@@ -6,7 +6,7 @@ import type {
   WebSearch,
 } from "@mux/protocol";
 import { openCodingSession } from "./session.ts";
-export { readPiSession } from "./session.ts";
+export { listCodingModels, readPiSession } from "./session.ts";
 
 export function startPi({
   folder,
@@ -40,6 +40,7 @@ export function startPi({
     publishArtifact,
     Boolean(continuation),
     searchWeb,
+    continuation?.model,
   );
   const event = (text: string) => {
     if (run.events.length < 200) {

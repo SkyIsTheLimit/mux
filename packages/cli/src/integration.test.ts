@@ -68,21 +68,25 @@ test(
         calls.push(req.url ?? "");
         if (!pi) {
           const payload = JSON.stringify(input.input ?? input.messages);
-          if (payload.includes("Use the quick plan")) sawSteer = true;
-          else if (payload.includes("Plan while offline")) {
+          const codingCompletion = payload.includes("A coding run completed.");
+          if (!codingCompletion && payload.includes("Use the quick plan"))
+            sawSteer = true;
+          else if (!codingCompletion && payload.includes("Plan while offline")) {
             waitingForSteer = true;
             // Keep the first model request inside the steering window.
             await delay(2500);
             if (res.destroyed) return;
           }
           const wantsRun = Boolean(
-            taskToSubmit && payload.includes("Start the fixture task"),
+            !codingCompletion && taskToSubmit && payload.includes("Start the fixture task"),
           );
           const toolCall =
             wantsRun && !payload.includes("function_call_output");
-          const result = wantsRun
-            ? "Fixture run submitted"
-            : "Fixture planning reply";
+          const result = codingCompletion
+            ? "The coding agent finished the fixture."
+            : wantsRun
+              ? "Fixture run submitted"
+              : "Fixture planning reply";
           if (req.url?.endsWith("/responses")) {
             const item = toolCall
               ? {
@@ -364,15 +368,21 @@ test(
       await rm(root, { force: true, recursive: true });
     });
 
+    assert.match(await mux("hub", []), /Hub: not installed/);
     const initial = dev
       ? await startHub()
       : await mux(
           "hub",
-          ["hub", "setup", "--port", String(port), "--url", origin],
+          ["install", "hub", "--port", String(port), "--url", origin],
           "fixture_owner\nfixture-password\nfixture-password\n\n\n",
         );
     assert.ok(initial.includes(origin));
     assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
+    const overview = await mux("hub", []);
+    assert.match(overview, /Hub: installed \(running\)/);
+    assert.ok(overview.includes(origin));
+    assert.ok(overview.includes("http://127.0.0.1:" + port));
+    assert.match(overview, /Connected Satellites: none/);
     assert.equal((await fetch(origin + "/api/machine")).status, 401);
     const publicRegistration = await fetch(origin + "/api/auth/sign-up/email", {
       method: "POST",
@@ -400,7 +410,7 @@ test(
       (await fetch(origin + "/api/satellite/install/install.sh")).status,
       401,
     );
-    const setupAgain = await mux("hub", ["hub", "setup"]);
+    const setupAgain = await mux("hub", ["install", "hub"]);
     assert.ok(setupAgain.includes(origin));
     const signIn = await fetch(origin + "/api/auth/sign-in/username", {
       method: "POST",
@@ -513,10 +523,9 @@ test(
       origin + "/api/satellite/install/install.sh",
       { headers: bearer },
     );
-    assert.match(
-      await installer.text(),
-      /Continue|confirmation|start the Satellite/,
-    );
+    const script = await installer.text();
+    assert.match(script, /Continue|confirmation|start the Satellite/);
+    assert.match(script, /index\.ts" install satellite/);
     const archive = await fetch(
       origin + "/api/satellite/install/source.tar.gz",
       { headers: bearer },
@@ -542,8 +551,8 @@ test(
       await mux(
         "satellite",
         [
+          "install",
           "satellite",
-          "setup",
           "--hub",
           origin,
           "--code",
@@ -558,6 +567,7 @@ test(
       ),
       /Satellite connected/,
     );
+    assert.match(await mux("hub", []), /Connected Satellites:\s+- Fixture Satellite/);
     assert.equal(
       (
         await fetch(origin + "/api/satellite/install/install.sh", {
@@ -692,9 +702,13 @@ test(
       (await readFile(join(project, "fixture.txt"), "utf8")).trim(),
       "done",
     );
-    const state = await workspace();
+    const state = await until(async () => {
+      const snapshot = await workspace();
+      return snapshot.chat?.messages.at(-1)?.content === "The coding agent finished the fixture."
+        ? snapshot
+        : undefined;
+    }, "The bot did not respond to the coding completion.");
     assert.equal(state.chat?.tasks[0].status, "in_progress");
-    assert.equal(state.chat?.messages.at(-1)?.content, "Pi fixture finished.");
     const files = await until(async () => {
       const items = await fetch(origin + "/api/machine/artifacts", {
         headers: auth,

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { listBotSkills, loadBotSkills } from "./bot-skills.ts";
+import type { BotToolActions } from "./tools.ts";
 
 test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "mux-skills-"));
@@ -42,7 +43,7 @@ test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t)
     ],
   );
   const snapshot = await loadBotSkills("one", "mux", ["shared:review"]);
-  assert.match(snapshot.completion ?? "", /Preserve caveats/);
+  assert.match(snapshot.read("builtin:mux/report-coding-run") ?? "", /Preserve caveats/);
   assert.equal(snapshot.read("bot:review"), undefined);
   await writeSkill(shared, "Shared v2");
   assert.equal(snapshot.read("shared:review"), "Shared v1");
@@ -58,7 +59,7 @@ test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t)
   );
 });
 
-test("the model reads enabled skills on demand and completion receives reporting instructions without tools", async (t) => {
+test("the model reads enabled skills on demand and event guidance does not change the configured toolset", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "mux-skills-model-"));
   const previous = process.env.MUX_HUB_STATE;
   process.env.MUX_HUB_STATE = join(root, "hub");
@@ -71,10 +72,22 @@ test("the model reads enabled skills on demand and completion receives reporting
   const { MastraLanguageModelV2Mock, simulateReadableStream } =
     await import("@mastra/core/test-utils/llm-mock");
   let call = 0;
+  const taskId = crypto.randomUUID();
+  const updates: unknown[] = [];
+  const toolsets: string[][] = [];
+  const tools = {
+    updateTask(input: Parameters<BotToolActions["updateTask"]>[0]) {
+      updates.push(input);
+      return { id: taskId, status: "completed" };
+    },
+  } as BotToolActions;
   const model = new MastraLanguageModelV2Mock({
     doStream: async ({ prompt, tools }) => {
       const input = JSON.stringify(prompt);
       const step = ++call;
+      if (step === 1 || step === 3) {
+        toolsets.push((tools ?? []).flatMap((tool) => tool.type === "function" ? [tool.name] : []).sort());
+      }
       if (step === 1) {
         assert.match(input, /builtin:mux\/manage-tasks/);
         assert.doesNotMatch(input, /Use searchTasks to check/);
@@ -85,9 +98,14 @@ test("the model reads enabled skills on demand and completion receives reporting
         );
       } else if (step === 2) {
         assert.match(input, /Use searchTasks to check/);
-      } else {
-        assert.match(input, /Preserve caveats/);
-        assert.equal(tools?.length ?? 0, 0);
+      } else if (step === 3) {
+        const system = prompt.filter(({ role }) => role === "system").map(({ content }) => content).join("\n");
+        assert.match(system, /Follow manage-tasks for the linked task/);
+        assert.doesNotMatch(system, /Worker report fixture/);
+        assert.match(input, /Worker report fixture/);
+        assert.deepEqual(toolsets[1], toolsets[0]);
+        assert.ok(toolsets[1].includes("updateTask"));
+        assert.ok(toolsets[1].includes("readSkill"));
       }
       return {
         stream: simulateReadableStream({
@@ -101,14 +119,21 @@ test("the model reads enabled skills on demand and completion receives reporting
                     input: '{"id":"builtin:mux/manage-tasks"}',
                   },
                 ]
-              : [
+              : step === 3
+                ? [{
+                    type: "tool-call" as const,
+                    toolCallId: "update",
+                    toolName: "updateTask",
+                    input: JSON.stringify({ taskId, status: "completed" }),
+                  }]
+                : [
                   { type: "text-start" as const, id: "reply" },
                   { type: "text-delta" as const, id: "reply", delta: "Done." },
                   { type: "text-end" as const, id: "reply" },
                 ]),
             {
               type: "finish" as const,
-              finishReason: step === 1 ? "tool-calls" : "stop",
+              finishReason: step === 1 || step === 3 ? "tool-calls" : "stop",
               usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
             },
           ],
@@ -118,19 +143,21 @@ test("the model reads enabled skills on demand and completion receives reporting
   });
   const botId = "test-mux";
   const skills = await loadBotSkills(botId, "mux", []);
-  const reply = createOrchestrator(model, "Fixture bot.", botId);
-  for (const completion of [false, true]) {
+  const reply = createOrchestrator(model, "Fixture bot.", botId, { toolIds: ["updateTask"], reasoning: null });
+  for (const event of [false, true]) {
     const result = await reply({
       runId: crypto.randomUUID(),
       threadId: crypto.randomUUID(),
       project: "Fixture",
-      prompt: completion ? "A coding run completed." : "Log a task.",
+      prompt: event ? "Worker report fixture" : "Log a task.",
       messages: [],
       skills,
-      completion,
+      tools,
+      ...(event && { triggerInstructions: "Follow manage-tasks for the linked task." }),
       signal: AbortSignal.timeout(15000),
     });
     assert.equal(result.message, "Done.");
   }
-  assert.equal(call, 3);
+  assert.equal(call, 4);
+  assert.deepEqual(updates, [{ taskId, status: "completed" }]);
 });

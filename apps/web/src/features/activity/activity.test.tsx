@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import type { Run, Session } from '@mux/protocol'
 import { expect, it, vi } from 'vitest'
-import { Activity, BotActivity, CodingAgentActivity } from './index'
+import { Activity, BotRunActivity, CodingAgentActivity } from './index'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/features/shared/use-workspace-request', () => ({
@@ -78,7 +78,7 @@ it('shows the empty timeline separately from no filter matches', async () => {
   client.clear()
 })
 
-it('keeps bot items static and opens recorded coding activity with controls', async () => {
+it('opens recorded coding activity with controls and keeps user attribution on bot cards', async () => {
   const botId = crypto.randomUUID()
   const codingId = crypto.randomUUID()
   const attachmentId = crypto.randomUUID()
@@ -161,7 +161,11 @@ it('keeps bot items static and opens recorded coding activity with controls', as
   expect(link.getAttribute('href')).toBe(
     `/api/machine/artifacts/${attachmentId}`,
   )
-  expect(screen.queryByRole('button', { name: 'Find a match' })).toBeNull()
+  expect(
+    screen
+      .getByRole('button', { name: 'Find a match' })
+      .getAttribute('aria-expanded'),
+  ).toBe('false')
   const message = screen.getByText('Find a match')
   expect(message.closest('li')?.querySelector('svg.lucide-user')).not.toBeNull()
   expect(
@@ -170,20 +174,24 @@ it('keeps bot items static and opens recorded coding activity with controls', as
   expect(request).toHaveBeenCalledTimes(1)
 
   const coding = screen.getByRole('button', {
-    name: 'CODING AGENT / Coding run',
+    name: 'Coding run',
   })
-  expect(
-    within(coding)
-      .getByText('CODING AGENT /')
-      .classList.contains('text-muted-foreground/50'),
-  ).toBe(true)
+  expect(screen.queryByText('CODING AGENT /')).toBeNull()
   expect(coding.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(coding)
   expect(coding.getAttribute('aria-expanded')).toBe('true')
   const details = await screen.findByRole('region', { name: 'Run activity' })
   expect(await within(details).findByText('Read the files')).toBeTruthy()
-  expect(within(details).getByText('read')).toBeTruthy()
-  expect(within(details).getByText('read result')).toBeTruthy()
+  const toolInput = await within(details).findByRole('button', { name: 'read' })
+  const toolResult = within(details).getByRole('button', {
+    name: 'read result',
+  })
+  expect(toolInput.getAttribute('aria-expanded')).toBe('false')
+  expect(toolResult.getAttribute('aria-expanded')).toBe('true')
+  expect(within(details).getByText('README content')).toBeTruthy()
+  fireEvent.click(toolInput)
+  expect(toolInput.getAttribute('aria-expanded')).toBe('true')
+  expect(within(details).getByText('{"path":"README.md"}')).toBeTruthy()
   expect(within(details).queryByText('Prompt')).toBeNull()
   fireEvent.click(
     within(details).getByRole('button', { name: 'Load more messages' }),
@@ -198,12 +206,18 @@ it('keeps bot items static and opens recorded coding activity with controls', as
   expect(
     within(details).getByText('Read the files').closest('.bg-muted'),
   ).not.toBeNull()
-  const tools = within(details).getByRole('button', { name: 'Tool activity' })
+  const tools = within(details).getByRole('button', {
+    name: 'Tool activity · 2 steps',
+  })
   expect(tools.getAttribute('aria-expanded')).toBe('true')
   fireEvent.click(tools)
   await waitFor(() => expect(tools.getAttribute('aria-expanded')).toBe('false'))
   fireEvent.click(tools)
-  expect(await within(details).findByText('read result')).toBeTruthy()
+  expect(
+    (await within(details).findByRole('button', { name: 'read' })).getAttribute(
+      'aria-expanded',
+    ),
+  ).toBe('true')
   const sessionWindow = within(
     screen.getByRole('region', { name: 'Coding run session' }),
   )
@@ -212,6 +226,26 @@ it('keeps bot items static and opens recorded coding activity with controls', as
     name: 'Message the coding agent',
   })
   fireEvent.change(prompt, { target: { value: 'Add tests' } })
+  const expand = sessionWindow.getByRole('button', {
+    name: 'Expand activity window',
+  })
+  expect(expand.querySelector('.lucide-maximize-2')).not.toBeNull()
+  fireEvent.click(expand)
+  const restore = sessionWindow.getByRole('button', {
+    name: 'Restore activity window',
+  })
+  expect(restore).toBe(expand)
+  expect(restore.querySelector('.lucide-minimize-2')).not.toBeNull()
+  expect(restore.closest('section')?.dataset.activityMaximized).toBe('true')
+  expect(
+    sessionWindow.getByRole('textbox', { name: 'Message the coding agent' }),
+  ).toBe(prompt)
+  fireEvent.click(restore)
+  expect(
+    sessionWindow.getByRole('button', { name: 'Expand activity window' }),
+  ).toBe(expand)
+  expect(expand.closest('section')?.dataset.activityMaximized).toBe('false')
+  expect((prompt as HTMLTextAreaElement).value).toBe('Add tests')
   expect(sessionWindow.queryByRole('button', { name: 'Stop run' })).toBeNull()
   const followUp = sessionWindow.getByRole('button', { name: 'Follow up' })
   expect(followUp.querySelector('.lucide-arrow-right')).not.toBeNull()
@@ -257,9 +291,7 @@ it('keeps bot items static and opens recorded coding activity with controls', as
     continuationId: null,
   })
 
-  fireEvent.click(
-    screen.getByRole('button', { name: 'CODING AGENT / Coding run' }),
-  )
+  fireEvent.click(screen.getByRole('button', { name: 'Coding run' }))
   await waitFor(() => {
     expect(screen.queryByRole('region', { name: 'Run activity' })).toBeNull()
   })
@@ -272,17 +304,24 @@ it('shows the failure message for each activity type', () => {
     startedAt: Date.now(),
     status: 'failed',
   } as const
+  const client = new QueryClient()
   const { container } = render(
-    <ol>
-      <BotActivity entry={{ ...failed, attachments: [], title: 'Bot run' }} />
-      <CodingAgentActivity
-        entry={{ ...failed, attachments: [], title: 'Coding run' }}
-        expanded={false}
-        onToggle={vi.fn()}
-        busy={false}
-        onControl={vi.fn()}
-      />
-    </ol>,
+    <QueryClientProvider client={client}>
+      <ol>
+        <BotRunActivity
+          entry={{ ...failed, attachments: [], title: 'Bot run' }}
+          expanded={false}
+          onToggle={vi.fn()}
+        />
+        <CodingAgentActivity
+          entry={{ ...failed, attachments: [], title: 'Coding run' }}
+          expanded={false}
+          onToggle={vi.fn()}
+          busy={false}
+          onControl={vi.fn()}
+        />
+      </ol>
+    </QueryClientProvider>,
   )
 
   const [bot, coding] = screen.getAllByRole('listitem')
@@ -324,7 +363,7 @@ it('keeps the same composer through Continue, queueing, and start', async () => 
   )
   fireEvent.click(
     await screen.findByRole('button', {
-      name: 'CODING AGENT / Completed work',
+      name: 'Completed work',
     }),
   )
   const continueButton = await screen.findByRole('button', { name: 'Continue' })

@@ -193,6 +193,7 @@ Tests were not run because the workspace has no network access.
     await service.control(runId, {
       action: 'continue',
       message: 'Add an example',
+      model: 'fixture/alternate',
       continuationId: null,
     })
     const continued = await assignedRun(db, runId, {
@@ -202,6 +203,7 @@ Tests were not run because the workspace has no network access.
     const continuationId = continued.entry.continuation.id
     assert.equal(continued.entry.startedAt, 1)
     assert.equal(continued.entry.continuation.message, 'Add an example')
+    assert.equal(continued.entry.continuation.model, 'fixture/alternate')
     const [recent] = await readActivity(db, identity)
     assert.equal(recent.id, runId)
     assert.equal(recent.status, 'queued')

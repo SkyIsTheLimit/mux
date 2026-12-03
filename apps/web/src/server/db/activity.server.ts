@@ -1,4 +1,5 @@
-import { eq, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/sqlite-core'
+import { and, eq, sql } from 'drizzle-orm'
 import type { Artifact, Session } from '@mux/protocol'
 import type { Database } from './local.server.ts'
 import {
@@ -12,6 +13,31 @@ import {
 } from './schema/schema.ts'
 import type { WorkspaceIdentity } from './workspace.server.ts'
 import { listArtifacts } from './artifacts.server.ts'
+
+export async function readBotRunActivity(
+  db: Database,
+  workspaceId: string,
+  runId: string,
+) {
+  const replyMessage = alias(messages, 'activity_reply')
+  const row = await db
+    .select({
+      trigger: botRuns.triggerKind,
+      input: messages.body,
+      inputActor: actors.kind,
+      reply: replyMessage.body,
+    })
+    .from(botRuns)
+    .innerJoin(bots, eq(bots.actorId, botRuns.botActorId))
+    .leftJoin(messages, eq(messages.id, botRuns.triggerMessageId))
+    .leftJoin(actors, eq(actors.id, messages.authorActorId))
+    .leftJoin(replyMessage, eq(replyMessage.id, botRuns.replyMessageId))
+    .where(and(eq(bots.workspaceId, workspaceId), eq(botRuns.id, runId)))
+    .get()
+  if (!row) return
+  const { inputActor, ...activity } = row
+  return { ...activity, inputFromUser: inputActor === 'human' }
+}
 
 export async function readActivity(
   db: Database,

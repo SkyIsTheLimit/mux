@@ -34,10 +34,7 @@ export async function pairDevelopmentSatellite(
   );
 }
 
-export function registerSatelliteCommands(
-  satellite: Command,
-  development: boolean,
-) {
+export function registerSatelliteCommands(satellite: Command) {
   satellite
     .command("invite")
     .description("Create a one-use Satellite invite on the Hub device")
@@ -54,9 +51,14 @@ export function registerSatelliteCommands(
       );
       console.log(code);
     });
+}
 
-  satellite
-    .command("setup")
+export function registerSatelliteInstall(
+  install: Command,
+  development: boolean,
+) {
+  install
+    .command("satellite")
     .description(
       "Pair this machine with a Hub and start its detached Satellite",
     )
@@ -70,71 +72,86 @@ export function registerSatelliteCommands(
     .option("--project <path>", "initial coding project")
     .option("--model <model>", "override the local Pi model")
     .option("--no-start", "pair without starting the detached Satellite")
-    .action(
-      async (options: {
-        hub?: string;
-        port?: string;
-        code?: string;
-        name?: string;
-        project?: string;
-        model?: string;
-        start: boolean;
-      }) => {
-        if (development && !options.hub && !options.code)
-          await pairDevelopmentSatellite(options);
-        const { pair, readPairing } = await import("./satellite.ts");
-        if (!readPairing()) {
-          const approved = await withPrompt(async (ask) => {
-            const host =
-              options.hub ?? (await ask("Hub URL, hostname or IP: "));
-            const url = new URL(host.includes("://") ? host : "http://" + host);
-            if (!host.includes("://") && url.hostname.endsWith(".ts.net"))
-              url.protocol = "https:";
-            if (options.port) {
-              const port = Number(options.port);
-              if (!Number.isInteger(port) || port < 1 || port > 65535)
-                throw new Error("Choose a port between 1 and 65535.");
-              url.port = options.port;
-            }
-            const origin = parseHubOrigin(url.href);
-            const code =
-              options.code ?? (await ask("One-use verification code: ", true));
-            if (!/^[\w-]{43}$/.test(code))
-              throw new Error(
-                "Enter the verification code from mux satellite invite.",
-              );
-            const defaultName = hostname();
-            const name =
-              options.name ??
-              ((await ask(`Machine name [${defaultName}]: `)) || defaultName);
-            const project = realpathSync(options.project || homedir());
-            if (!statSync(project).isDirectory())
-              throw new Error("Choose an existing project directory.");
-            console.log(
-              `Pair ${name} with ${origin}${options.start ? " and start a detached Satellite" : ""} using this machine’s Pi configuration.`,
-            );
-            if (!/^y(?:es)?$/i.test(await ask("Continue? [y/N]: ")))
-              return false;
-            privateDirectory("satellite");
-            await pair(
-              origin,
-              code,
-              name,
-              project,
-              Boolean(options.project),
-              options.model,
-            );
-            return true;
-          });
-          if (!approved) return;
-        }
-        if (!options.start) return;
-        let status = await startProcess("satellite");
-        for (let i = 0; status.includes("waiting") && i < 20; i += 1) {
-          await delay(150);
-          status = (await processStatus("satellite")) ?? status;
-        }
-        console.log(status);
-      },
+    .action((options: SatelliteInstallOptions) =>
+      installSatellite(options, development),
     );
+}
+
+type SatelliteInstallOptions = {
+  hub?: string;
+  port?: string;
+  code?: string;
+  name?: string;
+  project?: string;
+  model?: string;
+  start: boolean;
+};
+
+export async function installSatellite(
+  options: SatelliteInstallOptions,
+  development: boolean,
+  localHub?: string,
+) {
+  if (development && !localHub && !options.hub && !options.code)
+    await pairDevelopmentSatellite(options);
+  const { pair, readPairing } = await import("./satellite.ts");
+  if (localHub && !readPairing()) {
+    privateDirectory("satellite");
+    await pair(
+      localHub,
+      await makeSatelliteInvite(),
+      hostname(),
+      homedir(),
+      false,
+    );
+  } else if (!readPairing()) {
+    const approved = await withPrompt(async (ask) => {
+      const host = options.hub ?? (await ask("Hub URL, hostname or IP: "));
+      const url = new URL(host.includes("://") ? host : "http://" + host);
+      if (!host.includes("://") && url.hostname.endsWith(".ts.net"))
+        url.protocol = "https:";
+      if (options.port) {
+        const port = Number(options.port);
+        if (!Number.isInteger(port) || port < 1 || port > 65535)
+          throw new Error("Choose a port between 1 and 65535.");
+        url.port = options.port;
+      }
+      const origin = parseHubOrigin(url.href);
+      const code =
+        options.code ?? (await ask("One-use verification code: ", true));
+      if (!/^[\w-]{43}$/.test(code))
+        throw new Error(
+          "Enter the verification code from mux satellite invite.",
+        );
+      const defaultName = hostname();
+      const name =
+        options.name ??
+        ((await ask(`Machine name [${defaultName}]: `)) || defaultName);
+      const project = realpathSync(options.project || homedir());
+      if (!statSync(project).isDirectory())
+        throw new Error("Choose an existing project directory.");
+      console.log(
+        `Pair ${name} with ${origin}${options.start ? " and start a detached Satellite" : ""} using this machine’s Pi configuration.`,
+      );
+      if (!/^y(?:es)?$/i.test(await ask("Continue? [y/N]: "))) return false;
+      privateDirectory("satellite");
+      await pair(
+        origin,
+        code,
+        name,
+        project,
+        Boolean(options.project),
+        options.model,
+      );
+      return true;
+    });
+    if (!approved) return;
+  }
+  if (!options.start) return;
+  let status = await startProcess("satellite");
+  for (let i = 0; status.includes("waiting") && i < 20; i += 1) {
+    await delay(150);
+    status = (await processStatus("satellite")) ?? status;
+  }
+  console.log(status);
 }

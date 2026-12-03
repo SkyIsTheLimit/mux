@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 import { Command } from "commander";
-import { registerHubCommands } from "./hub-commands.ts";
+import { showHubOverview } from "./hub-overview.ts";
+import { registerHubCommands, registerHubInstall } from "./hub-commands.ts";
 import {
   pairDevelopmentSatellite,
   registerSatelliteCommands,
+  registerSatelliteInstall,
 } from "./satellite-commands.ts";
 import { processStatus, startProcess, stopProcess } from "./process.ts";
 
-const program = new Command().name("mux");
+const program = new Command().name("mux").action(showHubOverview);
+const install = program
+  .command("install")
+  .description("Set up Mux on this machine");
 const hub = program
   .command("hub")
   .description("Host the workspace and dispatch coding runs");
@@ -17,8 +22,10 @@ const satellite = program
 
 const development = process.env.MUX_CLI_DEV === "1";
 
-registerHubCommands(hub, development);
-registerSatelliteCommands(satellite, development);
+registerHubCommands(hub);
+registerSatelliteCommands(satellite);
+registerHubInstall(install, development);
+registerSatelliteInstall(install, development);
 
 for (const [role, command] of [
   ["hub", hub],

@@ -14,7 +14,7 @@ test('Hub upgrade preserves run history, artifact links, and message attachments
   const previous = join(directory, 'migrations')
   const journalPath = join(previous, 'meta/_journal.json')
   try {
-    await cp('hub-migrations', previous, { recursive: true })
+    await cp('migrations', previous, { recursive: true })
     const originalJournal = await readFile(journalPath, 'utf8')
     const journal = JSON.parse(originalJournal)
     journal.entries = journal.entries.filter(
@@ -81,7 +81,7 @@ test('Hub upgrade preserves run history, artifact links, and message attachments
       oldGit.close()
     }
 
-    const migrated = await connectDatabase(filename, 'hub-migrations')
+    const migrated = await connectDatabase(filename, 'migrations')
     migrated.close()
     const upgraded = new DatabaseSync(filename, {
       enableForeignKeyConstraints: true,
@@ -245,7 +245,7 @@ test('Hub upgrade preserves run history, artifact links, and message attachments
       upgraded.close()
     }
 
-    const hub = await connectDatabase(filename, 'hub-migrations')
+    const hub = await connectDatabase(filename, 'migrations')
     try {
       const satellite = {
         name: 'Fixture',

@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { satelliteReply } from '@mux/protocol'
 import type { WebSocket } from 'ws'
 import { getHubDatabase } from './db/local.server.ts'
-import { satellites } from './db/schema/schema.ts'
+import { machines, satellites } from './db/schema/schema.ts'
 import { GatewayRejected, gatewayClient } from './gateway.server.ts'
 import { centralDispatch } from './central-dispatch.server.ts'
 import { deliverPendingRuns } from './dispatch-run.server.ts'
@@ -13,6 +13,16 @@ const syncingMachines = new Set<string>()
 
 export function satelliteClient(id: string) {
   return sessions.get(id)
+}
+
+export async function connectedSatelliteNames() {
+  const db = await getHubDatabase()
+  const rows = await db
+    .select({ id: machines.id, name: machines.name })
+    .from(satellites)
+    .innerJoin(machines, eq(satellites.machineId, machines.id))
+    .orderBy(machines.name)
+  return rows.filter(({ id }) => sessions.has(id)).map(({ name }) => name)
 }
 
 export function connectSatellite(machineId: string, socket: WebSocket) {

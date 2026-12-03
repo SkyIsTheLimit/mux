@@ -116,7 +116,8 @@ it('shows the bot name below the reply only when the chat has multiple bots', ()
   rerender(<Chat messages={messages} botCount={2} />)
 
   const label = screen.getByText('Review Bot')
-  const bubble = label.closest('[data-slot="bubble-content"]')!
+  const bubble = label.closest('[data-slot="bubble-content"]')
+  if (!(bubble instanceof HTMLElement)) throw new Error('Missing reply bubble')
   expect(within(bubble).getByText(reply.content)).toBeTruthy()
   expect(bubble.lastElementChild).toBe(label)
 })

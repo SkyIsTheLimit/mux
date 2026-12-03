@@ -5,7 +5,6 @@ import { botDirectory } from "./bot-files.ts";
 
 const muxSkills = ["manage-tasks", "delegate-coding-work", "report-coding-run"];
 const builtinId = (name: string) => `builtin:mux/${name}`;
-const reportSkillId = builtinId("report-coding-run");
 
 type SkillSource = "builtin" | "shared" | "bot";
 type Skill = {
@@ -119,7 +118,6 @@ export async function loadBotSkills(
   const byId = new Map(enabled.map((skill) => [skill.id, skill.instructions]));
   return {
     catalog: enabled.map(({ id, description }) => ({ id, description })),
-    completion: byId.get(reportSkillId),
     read: (id: string) => byId.get(id),
   };
 }

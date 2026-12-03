@@ -186,12 +186,16 @@ export function WorkspacePanel({
             )}
           >
             <DrawerTitle
-              className={editor ? 'px-4 pt-[19px] text-lg' : 'sr-only'}
+              className={
+                editor
+                  ? 'shrink-0 px-4 pt-[19px] text-lg [@media(max-height:640px)]:pt-2'
+                  : 'sr-only'
+              }
             >
               {editor ? title : 'Workspace'}
             </DrawerTitle>
             {editor ? (
-              <div className="min-h-0 overflow-y-auto px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
+              <div className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] [@media(max-height:640px)]:pt-2 [@media(max-height:640px)]:pb-[max(1rem,env(safe-area-inset-bottom))]">
                 {editor}
               </div>
             ) : (
@@ -211,13 +215,13 @@ export function WorkspacePanel({
             {creating ? (
               <DialogContent
                 showCloseButton={false}
-                className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-6 ring-border sm:max-w-[30rem]"
+                className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] rounded-2xl p-6 ring-border sm:max-w-[30rem]"
               >
                 <DialogTitle>New Task</DialogTitle>
                 {editor}
               </DialogContent>
             ) : (
-              <DialogContent className="max-h-[calc(100dvh-2rem)] sm:max-w-lg">
+              <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-lg">
                 <DialogHeader>
                   <DialogTitle>Edit task</DialogTitle>
                   <DialogDescription className="sr-only">

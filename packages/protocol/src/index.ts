@@ -48,6 +48,8 @@ function hasPrompt(input: z.infer<z.ZodObject<typeof promptFields>>) {
   return Boolean(input.message || input.attachments?.length);
 }
 export const prompt = z.object(promptFields).refine(hasPrompt);
+const codingModelId = z.string().max(512).regex(/^[^/\s]+\/[^\s]+$/);
+export const codingModel = z.object({ id: codingModelId, name: z.string() });
 const controlTarget = { continuationId: z.uuid().nullable().optional() };
 export const control = z
   .discriminatedUnion("action", [
@@ -60,6 +62,7 @@ export const control = z
     }),
     z.object({
       action: z.literal("continue"),
+      model: codingModelId.optional(),
       ...promptFields,
       ...controlTarget,
     }),
@@ -70,6 +73,7 @@ export const runContinuation = z
     id: z.uuid(),
     previousId: z.uuid().nullable(),
     requestedAt: z.number().int().nonnegative(),
+    model: codingModelId.optional(),
     ...promptFields,
   })
   .refine(hasPrompt);
@@ -96,6 +100,7 @@ export const run = z.object({
   status: runStatus,
   deliveryStatus: z.enum(["pending", "accepted"]).optional(),
   continuationId: z.uuid().optional(),
+  model: codingModelId.optional(),
   result: z.string(),
   events: z.array(z.string()),
 });
@@ -162,6 +167,12 @@ export const session = z.object({
   attachments: z.array(artifact),
 });
 export type Session = z.infer<typeof session>;
+export const botRunActivity = z.object({
+  trigger: z.enum(["chat_message", "event", "schedule", "manual"]),
+  input: z.string().nullable(),
+  inputFromUser: z.boolean(),
+  reply: z.string().nullable(),
+});
 export const task = z.object({
   hasRunHistory: z.boolean().optional(),
   satelliteOnline: z.boolean().optional(),

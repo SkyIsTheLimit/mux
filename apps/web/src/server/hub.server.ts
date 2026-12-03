@@ -4,6 +4,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { readHubSettings } from './hub-config.server.ts'
 import { satelliteApi } from './satellite-api/index.ts'
+import { connectedSatelliteNames } from './satellites.server.ts'
 import { createSatelliteSocket } from './satellite-transport.server.ts'
 
 export async function serveHub(
@@ -11,7 +12,7 @@ export async function serveHub(
   clientRoot: string,
 ) {
   const hub = await readHubSettings()
-  if (!hub) throw new Error('Run mux hub setup first.')
+  if (!hub) throw new Error('Run mux install hub first.')
   const canonical = new URL(hub.origin)
   const app = new Hono()
   app.get('/assets/*', serveStatic({ root: clientRoot }))
@@ -42,6 +43,7 @@ export async function serveHub(
   await once(server, 'listening')
   return {
     origin: hub.origin,
+    connectedSatellites: connectedSatelliteNames,
     async stop() {
       satellite.disconnect()
       const closed = new Promise<void>((resolve) =>

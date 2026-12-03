@@ -1,5 +1,6 @@
 import {
   codingArtifact,
+  codingModel,
   customWorker,
   folderListing,
   gatewaySnapshot,
@@ -24,6 +25,8 @@ export function gatewayClient(
     listCustomWorkers: async () => customWorker.array().parse(await request('/workers/custom')),
     createCustomWorker: async (input: NewCustomWorker) =>
       customWorker.parse(await request('/workers/custom', input)),
+    codingModels: async () =>
+      codingModel.array().parse(await request('/runs/models')),
     snapshot: async () => gatewaySnapshot.parse(await request('/')),
     artifact: async (runId: string, id: string) =>
       codingArtifact.parse(await request(`/runs/${runId}/artifacts/${id}`)),
@@ -49,5 +52,13 @@ export function gatewayClient(
 }
 
 type Client = ReturnType<typeof gatewayClient>
-export type GatewayClient = Omit<Client, 'artifact' | 'git' | 'session' | 'listCustomWorkers' | 'createCustomWorker'> &
+export type GatewayClient = Omit<
+  Client,
+  | 'artifact'
+  | 'git'
+  | 'session'
+  | 'codingModels'
+  | 'listCustomWorkers'
+  | 'createCustomWorker'
+> &
   Partial<Pick<Client, 'artifact'>>

@@ -43,7 +43,7 @@ test(
             baseUrl: 'http://fixture.invalid/v1',
             api: 'openai-completions',
             apiKey: 'fixture',
-            models: [{ id: 'local' }],
+            models: [{ id: 'local' }, { id: 'alternate' }],
           },
         },
       }),
@@ -52,7 +52,8 @@ test(
       join(folder, 'AGENTS.md'),
       'must-not-enter-the-model-context',
     )
-    const { startPi, readPiSession } = await import('./index.ts')
+    const { startPi, readPiSession, listCodingModels } = await import('./index.ts')
+    assert.ok((await listCodingModels()).some(({ id }) => id === 'fixture/alternate'))
     const first = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
     const cancelling = Promise.withResolvers<void>()
@@ -213,6 +214,7 @@ test(
         previousId: null,
         requestedAt: Date.now(),
         message: 'Continue the fixture',
+        model: 'fixture/alternate',
       },
       onFinish: () => resumedDone.resolve(),
     })
@@ -223,6 +225,7 @@ test(
     assert.deepEqual(await readdir(sessions), [file])
     assert.ok(requests.at(-1)?.includes('Run the fixture'))
     assert.ok(requests.at(-1)?.includes('Continue the fixture'))
+    assert.equal(JSON.parse(requests.at(-1) ?? '{}').model, 'alternate')
     const resumedTranscript = await readPiSession(folder, run.id, 0)
     assert.ok(
       resumedTranscript?.entries.some(

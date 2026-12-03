@@ -70,7 +70,7 @@ export async function pair(
 
 export async function serveSatellite(directory: string) {
   const pairing = readPairing();
-  if (!pairing) throw new Error("Run mux satellite setup first.");
+  if (!pairing) throw new Error("Run mux install satellite first.");
   process.env.MUX_STATE_DIR = directory;
   const { MUX_PI_PROVIDER, MUX_PI_MODEL, MUX_PI_REASONING } = process.env;
   const devModel =
@@ -101,7 +101,7 @@ export async function serveSatellite(directory: string) {
     const input = satelliteRequest.parse(JSON.parse(data));
     const path = input.path;
     if (
-      !/^\/(?:folders(?:\?[^#]*)?|projects|git|workers\/custom|runs(?:\/[\da-f-]{36}\/(?:control|session|artifacts\/[\da-f-]{36}))?)?$/.test(
+      !/^\/(?:folders(?:\?[^#]*)?|projects|git|workers\/custom|runs(?:\/models|\/[\da-f-]{36}\/(?:control|session|artifacts\/[\da-f-]{36}))?)?$/.test(
         path,
       )
     ) {

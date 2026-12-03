@@ -8,6 +8,7 @@ import { ChatMarkdown } from '@/features/chat/chat-markdown'
 import { TranscriptTools } from './transcript-tools'
 import type { ToolEntry } from './transcript-tools'
 import { RunSession } from './run-session'
+import { UserMessageActivity } from './user-message-activity'
 
 type TranscriptRow =
   | Extract<RunTranscriptEntry, { kind: 'user' | 'assistant' }>
@@ -35,7 +36,7 @@ function groupEntries(entries: RunTranscriptEntry[]) {
   return rows
 }
 
-export function RunTranscript({ run }: { run: Run }) {
+export function CodingAgentRunActivity({ run }: { run: Run }) {
   const request = useWorkspaceRequest()
   const live = run.status === 'running' || run.status === 'queued'
   const transcript = useInfiniteQuery({
@@ -82,12 +83,7 @@ export function RunTranscript({ run }: { run: Run }) {
         {groupEntries(entries).map((entry) => (
           <li key={entry.id} className="min-w-0">
             {entry.kind === 'user' ? (
-              <div className="ml-auto w-fit max-w-[90%] rounded-2xl bg-muted px-3 py-2">
-                <span className="sr-only">You: </span>
-                <p className="text-sm whitespace-pre-wrap wrap-anywhere">
-                  {entry.text}
-                </p>
-              </div>
+              <UserMessageActivity text={entry.text} />
             ) : entry.kind === 'assistant' ? (
               <div className="w-full min-w-0">
                 <span className="sr-only">Coding agent: </span>

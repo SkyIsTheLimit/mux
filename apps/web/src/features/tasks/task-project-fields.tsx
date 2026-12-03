@@ -1,6 +1,7 @@
+import { FormFieldLabel } from '@/features/shared/form-field-label'
 import { useId } from 'react'
 import type { Machine } from '@mux/protocol'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field } from '@/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 export function TaskProjectFields({
@@ -17,9 +18,9 @@ export function TaskProjectFields({
   const id = useId()
   return (
     <Field className="min-w-0">
-      <FieldLabel htmlFor={id + '-project'}>
-        Project <span className="text-muted-foreground">Optional</span>
-      </FieldLabel>
+      <FormFieldLabel htmlFor={id + '-project'}>
+        Project <span>Optional</span>
+      </FormFieldLabel>
       <NativeSelect
         className="w-full"
         id={id + '-project'}
