@@ -3,14 +3,11 @@ import type { ZodType } from "zod";
 
 type ToolDefinition = readonly [description: string, inputSchema: ZodType];
 
-export type InternalToolGroup = {
-  readonly read: Readonly<Record<string, ToolDefinition>>;
-  readonly write: Readonly<Record<string, ToolDefinition>>;
-};
-
-export type InternalPlugin = InternalToolGroup & {
+export type InternalPlugin = {
   readonly id: string;
   readonly name: string;
+  readonly read: Readonly<Record<string, ToolDefinition>>;
+  readonly write: Readonly<Record<string, ToolDefinition>>;
 };
 
 const toolName = z.string().min(1);
