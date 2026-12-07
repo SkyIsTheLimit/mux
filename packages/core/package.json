@@ -1,0 +1,11 @@
+{
+  "name": "@mux/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./internal-plugin": "./src/internal-plugin.ts"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  }
+}

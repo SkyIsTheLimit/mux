@@ -1,23 +1,9 @@
-import { artifactsPlugin } from "./artifacts.ts";
-import { codingAgentsPlugin } from "./coding-agents.ts";
-import { chatManagementPlugin } from "./chat-management.ts";
-import { taskManagementPlugin } from "./task-management.ts";
+import { muxCorePlugin as core } from "@mux/core/internal-plugin";
+import type { InternalPlugin } from "./contract.ts";
 
-export const builtInBotPlugins = {
-  tasks: taskManagementPlugin,
-  chat: chatManagementPlugin,
-  codingAgents: codingAgentsPlugin,
-  artifacts: artifactsPlugin,
-} as const;
+export const muxCorePlugin = core satisfies InternalPlugin;
 
-// Keep existing tool IDs so stored bot configurations need no migration.
-export const builtInBotTools = {
-  ...builtInBotPlugins.tasks.read,
-  ...builtInBotPlugins.tasks.write,
-  ...builtInBotPlugins.chat.read,
-  ...builtInBotPlugins.chat.write,
-  ...builtInBotPlugins.codingAgents.read,
-  ...builtInBotPlugins.codingAgents.write,
-  ...builtInBotPlugins.artifacts.read,
-  ...builtInBotPlugins.artifacts.write,
+export const internalPluginTools = {
+  ...muxCorePlugin.read,
+  ...muxCorePlugin.write,
 } as const;
