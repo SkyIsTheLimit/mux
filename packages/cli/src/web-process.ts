@@ -9,7 +9,7 @@ export async function startWebProcess(
   port: number,
   webOrigin: string,
   hubOrigin: string,
-  satellitePort: number,
+  satelliteOrigin: string,
   development: boolean,
   signal: AbortSignal,
 ) {
@@ -32,7 +32,7 @@ export async function startWebProcess(
       HOST: '0.0.0.0',
       PORT: String(port),
       MUX_WEB_ORIGIN: webOrigin,
-      MUX_HUB_PORT: String(satellitePort),
+      MUX_SATELLITE_ORIGIN: satelliteOrigin,
       MUX_HUB_URL: hubOrigin,
     },
     stdio: 'inherit',

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 type HubAddress = {
   origin: string
-  satellitePort: number
+  satelliteOrigin: string
   webOrigin: string
   webPort: number
 }

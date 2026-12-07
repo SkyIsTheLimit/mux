@@ -4,11 +4,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Command } from "commander";
 import { parseHubOrigin } from "@mux/protocol";
-import {
-  makeSatelliteInvite,
-  openHubState,
-  satelliteEndpoint,
-} from "./hub-state.ts";
+import { makeSatelliteInvite, openHubState } from "./hub-state.ts";
 import { privateDirectory, processStatus, startProcess } from "./process.ts";
 import { withPrompt } from "./prompt.ts";
 import { webDirectory } from "./state.ts";
@@ -29,7 +25,7 @@ export async function pairDevelopmentSatellite(
     throw new Error("Start the dev Hub first with pnpm hub:dev.");
   privateDirectory("satellite");
   await pair(
-    (await satelliteEndpoint(settings)).localOrigin,
+    `http://127.0.0.1:${settings.network.hubPort}`,
     await makeSatelliteInvite(),
     options.name ?? "Local Dev",
     project,
@@ -66,12 +62,12 @@ export function registerSatelliteCommands(satellite: Command) {
         throw new Error("Start the Hub before creating an invite.");
       const code = await makeSatelliteInvite();
       console.log("Open on the destination machine within 30 minutes:");
-      const { publicOrigin } = await satelliteEndpoint(settings);
+      const { hubUrl } = settings.network;
       console.log(settings.origin + "/invite#" + code);
       console.log(
         "Manual setup uses this Hub URL and one-use verification code:",
       );
-      console.log(publicOrigin);
+      console.log(hubUrl);
       console.log(code);
     });
 }

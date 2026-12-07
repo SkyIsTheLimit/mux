@@ -23,7 +23,7 @@ try {
           hub.webPort,
           hub.webOrigin,
           hub.origin,
-          hub.satellitePort,
+          hub.satelliteOrigin,
           development,
           signal,
         )

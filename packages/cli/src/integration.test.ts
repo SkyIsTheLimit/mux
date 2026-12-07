@@ -321,10 +321,7 @@ test(
         HOME: root,
         MUX_STATE_DIR: join(root, role + "-state"),
         MUX_ENV_FILE: envFile,
-        MUX_HUB_PORT: String(hubPort),
-        MUX_HUB_PUBLIC_URL: hubOrigin,
         MUX_DEV_STATE_DIR: join(root, "dev-state"),
-        MUX_DEV_PORT: String(port),
         PI_CODING_AGENT_DIR: agent,
         PI_OFFLINE: "1",
         OPENAI_API_KEY: dev ? undefined : "fixture-key",
@@ -363,13 +360,44 @@ test(
     });
 
     assert.match(await mux("hub", []), /Hub: not installed/);
-    const initial = dev
-      ? await startHub()
-      : await mux(
-          "hub",
-          ["install", "hub", "--port", String(port), "--url", origin],
-          "fixture_owner\nfixture-password\nfixture-password\n\n\n",
-        );
+    if (dev) {
+      const defaults = await mux("hub", ["install", "hub", "--no-start"]);
+      assert.ok(
+        defaults.includes(
+          "Web: http://127.0.0.1:5173\nHub: http://127.0.0.1:5174",
+        ),
+      );
+    }
+    const networkArgs = [
+      "--web-port",
+      String(port),
+      "--web-url",
+      origin,
+      "--hub-port",
+      String(hubPort),
+      "--hub-url",
+      hubOrigin,
+    ];
+    const authInput = dev
+      ? ""
+      : "fixture_owner\nfixture-password\nfixture-password\n\n\n";
+    const installed = await mux(
+      "hub",
+      ["install", "hub", "--no-start", ...networkArgs],
+      authInput,
+    );
+    assert.ok(installed.includes(`Web: ${origin}\nHub: ${hubOrigin}`));
+    assert.match(installed, /None connected \(Hub stopped\)/);
+    const changedOrigin = "http://localhost:" + hubPort;
+    const configured = await mux("hub", [
+      "hub",
+      "configure",
+      "--hub-url",
+      changedOrigin,
+    ]);
+    assert.ok(configured.includes("Hub: " + changedOrigin));
+    await mux("hub", ["hub", "configure", "--hub-url", hubOrigin]);
+    const initial = await startHub();
     assert.ok(initial.includes(origin));
     const supervisorPid = /PID (\d+)/.exec(initial)?.[1];
     assert.ok(supervisorPid);
@@ -416,10 +444,14 @@ test(
     await startHub();
     assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
     const overview = await mux("hub", []);
-    assert.match(overview, /Hub: installed \(running\)/);
-    assert.ok(overview.includes(origin));
-    assert.ok(overview.includes("http://127.0.0.1:" + port));
-    assert.match(overview, /Connected Satellites: none/);
+    assert.equal(
+      overview.trim(),
+      `Web: ${origin}\nHub: ${hubOrigin}\n\nSatellites:\nNone connected.`,
+    );
+    await assert.rejects(
+      mux("hub", ["hub", "configure", "--hub-url", changedOrigin]),
+      /hub stop before changing addresses/,
+    );
     assert.equal((await fetch(origin + "/api/machine")).status, 401);
     const publicRegistration = await fetch(origin + "/api/auth/sign-up/email", {
       method: "POST",
@@ -614,7 +646,7 @@ test(
     );
     assert.match(
       await mux("hub", []),
-      /Connected Satellites:\s+- Fixture Satellite/,
+      /Satellites:\s+Fixture Satellite: Connected/,
     );
     assert.equal(
       (

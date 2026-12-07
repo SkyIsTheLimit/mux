@@ -23,13 +23,9 @@ export async function makeSatelliteInvite() {
   return createInvite();
 }
 
-export async function satelliteEndpoint(settings: {
-  port: number;
-  origin: string;
-}) {
-  const source = new URL("../../hub/src/hub-listener.ts", import.meta.url);
-  const { hubListener } = (await import(
-    source.href
-  )) as typeof import("../../hub/src/hub-listener.ts");
-  return hubListener(settings);
+export async function hubNetworkStore() {
+  const source = new URL("../../hub/src/hub-network.ts", import.meta.url);
+  return import(source.href) as Promise<
+    typeof import("../../hub/src/hub-network.ts")
+  >;
 }

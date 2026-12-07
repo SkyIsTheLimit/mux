@@ -9,21 +9,17 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
-
 import { satelliteInviteCommand } from './satellite-invite-command'
 
 const inviteRoute = getRouteApi('/invite')
 
 export function SatelliteInvite() {
-  const { origin, port } = inviteRoute.useLoaderData()
+  const origin = inviteRoute.useLoaderData()
   const [command, setCommand] = useState('')
   const [copied, setCopied] = useState(false)
-  const [needsHttpsEndpoint, setNeedsHttpsEndpoint] = useState(false)
   useEffect(() => {
-    const page = new URL(window.location.href)
-    setCommand(satelliteInviteCommand(page, origin, port))
-    setNeedsHttpsEndpoint(!origin && page.protocol === 'https:')
-  }, [origin, port])
+    setCommand(satelliteInviteCommand(window.location.hash.slice(1), origin))
+  }, [origin])
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <Card className="w-full max-w-xl">
@@ -64,11 +60,9 @@ export function SatelliteInvite() {
             </>
           ) : (
             <p className="text-sm">
-              {!origin && !port
-                ? 'The Web BFF has no Satellite endpoint configured.'
-                : needsHttpsEndpoint
-                  ? 'Configure MUX_HUB_PUBLIC_URL with the HTTPS Satellite endpoint.'
-                  : 'Open the complete invite link printed by mux satellite invite.'}
+              {origin
+                ? 'Open the complete invite link printed by mux satellite invite.'
+                : 'Start Mux through the CLI to load its saved Hub address.'}
             </p>
           )}
         </CardContent>
