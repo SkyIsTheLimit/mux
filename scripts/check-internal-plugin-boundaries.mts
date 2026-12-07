@@ -49,7 +49,7 @@ function checkSources(
   }
 }
 
-const directory = resolve(root, "packages/core");
+const directory = resolve(root, "plugins/core");
 const manifest = JSON.parse(
   readFileSync(resolve(directory, "package.json"), "utf8"),
 );
