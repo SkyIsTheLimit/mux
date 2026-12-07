@@ -7,6 +7,7 @@
     "./runtime": "./src/runtime.ts",
     "./registry": "./src/registry.ts",
     "./files": "./src/files.ts",
+    "./draft": "./src/draft.ts",
     "./grants": "./src/grants.ts",
     "./tool-schema": "./src/tool-schema.ts"
   },
