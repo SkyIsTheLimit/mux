@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { CodingRunModelSelector } from './coding-run-model-selector'
+import { CodingRunModelSelector } from './run-model-selector'
 import { RunActivity } from './run-activity'
 
 const request = vi.hoisted(() => vi.fn())

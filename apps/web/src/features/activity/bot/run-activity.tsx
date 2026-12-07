@@ -9,7 +9,7 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button'
 
 import { ActivityWindow } from '../activity-window'
-import { BotRunTrace } from './bot-run-trace'
+import { BotRunTrace } from './run-trace'
 import { ChatMarkdown } from '@/features/chat/chat-markdown'
 import { EventActivity } from '../event-activity'
 import type { Session } from '@mux/protocol'

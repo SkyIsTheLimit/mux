@@ -4,7 +4,7 @@ import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block'
 import { Trace } from '@/components/ui/trace'
 import { RunTraceStep } from '../run-trace-step'
 import { UserMessageActivity } from '../user-message-activity'
-import type { CodingSessionRow as SessionRow } from './parse-coding-session'
+import type { CodingSessionRow as SessionRow } from './parse-session'
 
 export function CodingSessionRow({ row }: { row: SessionRow }) {
   const details =

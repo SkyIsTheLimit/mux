@@ -6,10 +6,10 @@ import { rawRunSessionPage } from '@mux/protocol'
 import type { Run } from '@mux/protocol'
 import { Button } from '@/components/ui/button'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
-import { CodingSessionRow } from './coding-session-row'
-import { groupCodingSession } from './group-coding-session'
+import { CodingSessionRow } from './session-row'
+import { groupCodingSession } from './group-session'
 import { RunTraceGroup } from '../run-trace-group'
-import { parseCodingSession } from './parse-coding-session'
+import { parseCodingSession } from './parse-session'
 import { RunSession } from './run-session'
 
 export function CodingAgentRunActivity({

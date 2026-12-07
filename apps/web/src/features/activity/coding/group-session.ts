@@ -1,4 +1,4 @@
-import type { CodingSessionRow } from './parse-coding-session'
+import type { CodingSessionRow } from './parse-session'
 
 type Group = { id: string; kind: 'group'; steps: CodingSessionRow[] }
 
