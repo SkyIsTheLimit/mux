@@ -25,7 +25,7 @@ export async function pairDevelopmentSatellite(
     throw new Error("Start the dev Hub first with pnpm hub:dev.");
   privateDirectory("satellite");
   await pair(
-    settings.origin,
+    `http://127.0.0.1:${settings.network.hubPort}`,
     await makeSatelliteInvite(),
     options.name ?? "Local Dev",
     project,
@@ -36,6 +36,23 @@ export async function pairDevelopmentSatellite(
 
 export function registerSatelliteCommands(satellite: Command) {
   satellite
+    .command("set-hub <url>")
+    .description(
+      "Update the direct URL for this Satellite’s existing Hub pairing",
+    )
+    .action(async (url: string) => {
+      if (await processStatus("satellite"))
+        throw new Error(
+          "Run mux satellite stop before changing its Hub address.",
+        );
+      privateDirectory("satellite");
+      const { updatePairingOrigin } = await import("@mux/satellite");
+      const origin = updatePairingOrigin(url);
+      console.log(
+        `Hub address set to ${origin}. Run mux satellite start to reconnect.`,
+      );
+    });
+  satellite
     .command("invite")
     .description("Create a one-use Satellite invite on the Hub device")
     .action(async () => {
@@ -45,10 +62,12 @@ export function registerSatelliteCommands(satellite: Command) {
         throw new Error("Start the Hub before creating an invite.");
       const code = await makeSatelliteInvite();
       console.log("Open on the destination machine within 30 minutes:");
+      const { hubUrl } = settings.network;
       console.log(settings.origin + "/invite#" + code);
       console.log(
-        "Manual setup uses the same Hub URL and this one-use verification code:",
+        "Manual setup uses this Hub URL and one-use verification code:",
       );
+      console.log(hubUrl);
       console.log(code);
     });
 }
@@ -95,7 +114,12 @@ export async function installSatellite(
   if (development && !localHub && !options.hub && !options.code)
     await pairDevelopmentSatellite(options);
   const { pair, readPairing } = await import("@mux/satellite");
-  if (localHub && !readPairing()) {
+  const current = readPairing();
+  if (current && options.hub && parseHubOrigin(options.hub) !== current.origin)
+    throw new Error(
+      "Already paired. Use mux satellite set-hub to change the address of the same Hub.",
+    );
+  if (localHub && !current) {
     privateDirectory("satellite");
     await pair(
       localHub,
@@ -104,7 +128,7 @@ export async function installSatellite(
       homedir(),
       false,
     );
-  } else if (!readPairing()) {
+  } else if (!current) {
     const approved = await withPrompt(async (ask) => {
       const host = options.hub ?? (await ask("Hub URL, hostname or IP: "));
       const url = new URL(host.includes("://") ? host : "http://" + host);

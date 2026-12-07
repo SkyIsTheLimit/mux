@@ -1,6 +1,7 @@
 import { once } from 'node:events'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
+import { ensureHubNetwork } from './hub-network.ts'
 import { readHubSettings } from './hub-config.server.ts'
 import { satelliteApi } from './satellite-api/index.ts'
 import { connectedSatelliteNames } from './satellites.server.ts'
@@ -10,6 +11,8 @@ import { workspaceHttp } from './workspace-http.ts'
 export async function serveHub() {
   const settings = await readHubSettings()
   if (!settings) throw new Error('Run mux install hub first.')
+  ensureHubNetwork(process.env.MUX_HUB_STATE ?? '', settings.network)
+  const { hubPort, hubUrl, webPort, webUrl } = settings.network
   const app = new Hono()
     .route('/', workspaceHttp)
     .get('/internal/satellites', async (c) =>
@@ -32,8 +35,8 @@ export async function serveHub() {
   })
   const satelliteServer = serve({
     fetch: satelliteApi.fetch,
-    hostname: '127.0.0.1',
-    port: 0,
+    hostname: '0.0.0.0',
+    port: hubPort,
     overrideGlobalObjects: false,
   })
   satelliteServer.on('upgrade', satellite.upgrade)
@@ -49,14 +52,11 @@ export async function serveHub() {
   const address = server.address()
   if (!address || typeof address === 'string')
     throw new Error('Hub has no HTTP address.')
-  const satelliteAddress = satelliteServer.address()
-  if (!satelliteAddress || typeof satelliteAddress === 'string')
-    throw new Error('Hub has no Satellite listener.')
   return {
     origin: `http://127.0.0.1:${address.port}`,
-    satelliteOrigin: `http://127.0.0.1:${satelliteAddress.port}`,
-    webOrigin: settings.origin,
-    webPort: settings.port,
+    satelliteOrigin: hubUrl,
+    webOrigin: webUrl,
+    webPort,
     async stop() {
       satellite.disconnect()
       await Promise.all([closeServer(server), closeServer(satelliteServer)])

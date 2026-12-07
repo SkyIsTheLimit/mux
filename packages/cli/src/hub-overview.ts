@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { connectedSatellites, processStatus } from "./process.ts";
+import { hubNetworkStore } from "./hub-state.ts";
 import { stateDirectory } from "./state.ts";
 
 function installedHub() {
@@ -32,33 +32,23 @@ export async function showHubOverview() {
     return;
   }
 
-  const running = Boolean(await processStatus("hub"));
-  console.log(`Hub: installed (${running ? "running" : "stopped"})`);
-  console.log("Web app:");
-  const local = `http://127.0.0.1:${hub.port}`;
-  const urls = new Set([hub.origin, local]);
-  for (const addresses of Object.values(networkInterfaces()))
-    for (const address of addresses ?? [])
-      if (!address.internal && address.family === "IPv4")
-        urls.add(`http://${address.address}:${hub.port}`);
-  for (const url of urls) console.log(`  ${url}`);
+  const { readHubNetwork } = await hubNetworkStore();
+  const { webUrl, hubUrl } = readHubNetwork(stateDirectory("hub"), hub);
+  console.log(`Web: ${webUrl}`);
+  console.log(`Hub: ${hubUrl}`);
+  console.log("\nSatellites:");
 
-  if (!running) {
-    console.log(
-      "Connected Satellites: none (Hub is stopped). Run mux hub start.",
-    );
+  if (!(await processStatus("hub"))) {
+    console.log("None connected (Hub stopped).");
     return;
   }
   const satellites = await connectedSatellites();
   if (satellites === undefined) {
-    console.log(
-      "Connected Satellites: unavailable. Restart the Hub to update its CLI status.",
-    );
+    console.log("Status unavailable.");
   } else if (!satellites.length) {
-    console.log("Connected Satellites: none");
+    console.log("None connected.");
   } else {
-    console.log("Connected Satellites:");
     for (const name of satellites)
-      console.log(`  - ${name.replace(/\p{Cc}/gu, " ")}`);
+      console.log(`${name.replace(/\p{Cc}/gu, " ")}: Connected`);
   }
 }

@@ -4,6 +4,7 @@ import { hashPassword } from 'better-auth/crypto'
 import { parseHubOrigin } from '@mux/protocol'
 import { getHubDatabase } from './db/local.server.ts'
 import { actors, authAccounts, authUsers, hubs } from './db/schema/schema.ts'
+import { readHubNetwork } from './hub-network.ts'
 import { workspaceRows } from './db/workspace.server.ts'
 
 export async function readHubSettings() {
@@ -17,9 +18,15 @@ export async function readHubSettings() {
     .innerJoin(authUsers, eq(authUsers.id, hubs.ownerUserId))
     .where(eq(hubs.id, 1))
     .get()
-  return row?.ownerActorId
-    ? { ...row, ownerActorId: row.ownerActorId }
-    : undefined
+  if (!row?.ownerActorId) return
+  const network = readHubNetwork(process.env.MUX_HUB_STATE ?? '', row)
+  return {
+    ...row,
+    origin: network.webUrl,
+    port: network.webPort,
+    ownerActorId: row.ownerActorId,
+    network,
+  }
 }
 
 type HubSetup = {
@@ -59,9 +66,7 @@ export async function setupHub(input: HubSetup) {
 }
 
 export async function seedDevelopmentHub() {
-  const port = Number(process.env.MUX_DEV_PORT ?? 5173)
-  if (!Number.isInteger(port) || port < 1 || port > 65535)
-    throw new Error('Choose a development Hub port between 1 and 65535.')
+  const port = 5173
   return initializeHub({
     username: 'dev',
     password: 'dev',
@@ -118,7 +123,11 @@ async function initializeHub(input: HubSetup) {
       ...workspaceRows(db, actorId, input.name.trim(), input.description.trim())
         .statements,
     ])
-    return { ...settings, ownerActorId: actorId }
+    return {
+      ...settings,
+      ownerActorId: actorId,
+      network: readHubNetwork(process.env.MUX_HUB_STATE ?? '', settings),
+    }
   } catch (error) {
     const winner = await readHubSettings()
     if (winner) return winner
