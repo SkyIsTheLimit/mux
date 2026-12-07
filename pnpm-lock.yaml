@@ -342,7 +342,7 @@ importers:
   packages/bot-runtime:
     dependencies:
       '@mastra/core':
-        specifier: 1.86.0
+        specifier: latest
         version: 1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
       '@mastra/libsql':
         specifier: 1.32.0
