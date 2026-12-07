@@ -7,18 +7,8 @@ import { LibSQLStore } from '@mastra/libsql'
 import { MastraStorageExporter, Observability } from '@mastra/observability'
 import { botDirectory } from './bot-files.ts'
 
-export async function createLocalAgent(
-  botId: string,
-  model: ConstructorParameters<typeof Agent>[0]['model'],
-  instructions: string,
-) {
-  const directory = botDirectory(botId)
-  await mkdir(directory, { recursive: true, mode: 0o700 })
-  const storage = new LibSQLStore({
-    id: botId,
-    url: pathToFileURL(join(directory, 'bot.db')).href,
-  })
-  const observability = new Observability({
+export function createLocalObservability() {
+  return new Observability({
     configs: {
       local: {
         serviceName: 'mux',
@@ -34,6 +24,20 @@ export async function createLocalAgent(
       },
     },
   })
+}
+
+export async function createLocalAgent(
+  botId: string,
+  model: ConstructorParameters<typeof Agent>[0]['model'],
+  instructions: string,
+) {
+  const directory = botDirectory(botId)
+  await mkdir(directory, { recursive: true, mode: 0o700 })
+  const storage = new LibSQLStore({
+    id: botId,
+    url: pathToFileURL(join(directory, 'bot.db')).href,
+  })
+  const observability = createLocalObservability()
   const mastra = new Mastra({
     agents: { mux: new Agent({ id: botId, name: 'Mux', instructions, model }) },
     storage,

@@ -7,7 +7,12 @@ import {
   registerSatelliteCommands,
   registerSatelliteInstall,
 } from "./satellite-commands.ts";
-import { processStatus, startProcess, stopProcess } from "./process.ts";
+import {
+  processStatus,
+  restartProcess,
+  startProcess,
+  stopProcess,
+} from "./process.ts";
 
 const program = new Command().name("mux").action(showHubOverview);
 const install = program
@@ -38,6 +43,10 @@ for (const [role, command] of [
       if (development && role === "satellite") await pairDevelopmentSatellite();
       console.log(await startProcess(role));
     });
+  command
+    .command("restart")
+    .description("Stop and start the detached service")
+    .action(async () => console.log(await restartProcess(role)));
   command
     .command("status")
     .description("Show the detached service status")

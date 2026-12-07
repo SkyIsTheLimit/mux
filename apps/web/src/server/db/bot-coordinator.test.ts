@@ -88,13 +88,21 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
   const releases: Array<() => void> = []
   const prompts: Array<string | undefined> = []
   const steers: Array<{ runId: string; chat: string; body: string }> = []
+  const failureBody = '@Mux help. @Specialist fail.'
+  const specialistOffset = failureBody.indexOf('@Specialist')
+  const specialistRange = JSON.stringify([
+    [specialistOffset, specialistOffset + '@Specialist'.length],
+  ])
   const service = await createWorkspaceService(
     db,
     identity,
     Object.assign(
       async ({ prompt }: { prompt?: string }) => {
-        if (prompt?.endsWith('@Specialist fail'))
-          throw new Error('Fixture model failure.')
+        if (
+          prompt?.endsWith(failureBody) &&
+          prompt.includes('ranges [start, end): ' + specialistRange)
+        )
+          throw new Error('Provider rejected credentials')
         prompts.push(prompt)
         await new Promise<void>((resolve) => releases.push(resolve))
         return { message: 'Finished.' }
@@ -320,11 +328,33 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     messageId: replies[0].id,
   })
   assert.equal((await db.select().from(botRuns)).length, 3)
-  await send('@Specialist fail', [mention(0, '@Specialist', otherBot)])
+
+  const failureId = await send(failureBody, [
+    mention(0, '@Mux', botId),
+    mention(specialistOffset, '@Specialist', otherBot),
+  ])
+  const finishMux = releases.shift()
+  assert.ok(finishMux)
+  finishMux()
   for (let i = 0; (await service.snapshot()).chat.pending && i < 20; i += 1)
     await setTimeout(5)
+  const results = await db
+    .select()
+    .from(botRuns)
+    .where(eq(botRuns.triggerMessageId, failureId))
+  const failed = results.find((run) => run.botActorId === otherBot)
+  const finished = results.find((run) => run.botActorId === botId)
+  assert.ok(failed)
+  assert.ok(finished)
+  assert.equal(failed.status, 'failed')
+  assert.equal(failed.replyMessageId, null)
+  assert.equal(finished.status, 'completed')
+  assert.ok(finished.replyMessageId)
+  const final = (await service.snapshot()).chat
+  assert.equal(final.pending, false)
+  assert.deepEqual(final.typingBotIds, [])
   assert.match(
-    (await service.snapshot()).chat.error,
-    /^Specialist couldn’t reach its model/,
+    final.error,
+    /^Specialist couldn’t reach its model.*check the model configuration/i,
   )
 })

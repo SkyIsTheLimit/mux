@@ -1,5 +1,6 @@
 import { webSearchExtension } from "./search-web.ts";
 import { transcriptPage } from "./transcript.ts";
+import { readRawSessionPage } from "./raw-session.ts";
 import { mkdir, open, readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -32,10 +33,35 @@ function modelId(model: { provider: string; id: string }) {
   return model.provider + "/" + model.id;
 }
 
-export async function listCodingModels() {
-  const runtime = await createModelRuntime(getAgentDir());
-  const available = await runtime.getAvailable();
-  return available.map((model) => ({ id: modelId(model), name: model.name }));
+export async function listCodingModels(folder: string, id: string, model?: string) {
+  const agentDir = getAgentDir();
+  const modelRuntime = await createModelRuntime(agentDir);
+  const available = await modelRuntime.getAvailable();
+  let defaultModel = model
+    ? resolveCliModel({ cliModel: model, modelRuntime }).model
+    : undefined;
+  if (!model) {
+    const settingsManager = SettingsManager.create(folder, agentDir);
+    const resourceLoader = new DefaultResourceLoader({
+      cwd: folder, agentDir, settingsManager, noExtensions: true,
+      noSkills: true, noPromptTemplates: true, noContextFiles: true,
+    });
+    const directory = sessionDirectory();
+    const path = SessionManager.findById(folder, id, directory);
+    const entries = path ? SessionManager.open(path, directory, folder).getBranch() : undefined;
+    // Ask the SDK what it would use without opening a real run or loading tools.
+    const { session } = await createAgentSession({
+      cwd: folder, agentDir, settingsManager, resourceLoader, modelRuntime,
+      sessionManager: SessionManager.inMemory(folder, undefined, entries),
+      noTools: "all",
+    });
+    defaultModel = session.model;
+    session.dispose();
+  }
+  return {
+    defaultModel: defaultModel ? modelId(defaultModel) : null,
+    models: available.map((item) => ({ id: modelId(item), name: item.name })),
+  };
 }
 
 export async function openCodingSession(
@@ -178,14 +204,20 @@ function sessionDirectory() {
   return join(process.env.MUX_STATE_DIR || join(homedir(), ".mux"), "sessions");
 }
 
-export async function readPiSession(
-  folder: string,
-  id: string,
-  offset: number,
-) {
+async function readSessionText(folder: string, id: string) {
   const path = SessionManager.findById(folder, id, sessionDirectory());
-  if (!path) return;
-  const entries = parseSessionEntries(await readFile(path, "utf8"));
+  if (path) return readFile(path, "utf8");
+}
+
+export async function readRawPiSession(folder: string, id: string, offset: number) {
+  const path = SessionManager.findById(folder, id, sessionDirectory());
+  if (path) return readRawSessionPage(path, offset);
+}
+
+export async function readPiSession(folder: string, id: string, offset: number) {
+  const source = await readSessionText(folder, id);
+  if (source === undefined) return;
+  const entries = parseSessionEntries(source);
   migrateSessionEntries(entries);
   return transcriptPage(
     entries.filter((entry) => entry.type !== "session"),

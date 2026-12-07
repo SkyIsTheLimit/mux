@@ -120,31 +120,46 @@ it('opens recorded coding activity with controls and keeps user attribution on b
   }
   request.mockImplementation(async (path: string) => {
     if (path === 'activity') return activity
-    if (path.endsWith('/session?offset=0'))
+    if (path.endsWith('/session?format=raw&offset=0'))
       return {
-        entries: [
-          { id: 'user', kind: 'user', text: 'Read the files' },
-          {
-            id: 'tool',
-            kind: 'tool-call',
-            tool: 'read',
-            text: '{"path":"README.md"}',
-          },
-          {
-            id: 'result',
-            kind: 'tool-result',
-            tool: 'read',
-            text: 'README content',
-            error: false,
-          },
-        ],
-        next: 3,
+        text:
+          [
+            { type: 'session', version: 3 },
+            {
+              type: 'message',
+              message: { role: 'user', content: 'Read the files' },
+            },
+            {
+              type: 'message',
+              message: {
+                role: 'assistant',
+                content: [
+                  {
+                    type: 'toolCall',
+                    name: 'read',
+                    arguments: { path: 'README.md' },
+                  },
+                ],
+              },
+            },
+            {
+              type: 'message',
+              message: {
+                role: 'toolResult',
+                toolName: 'read',
+                content: [{ type: 'text', text: 'README content' }],
+              },
+            },
+          ]
+            .map((row) => JSON.stringify(row))
+            .join('\n') + '\n',
+        next: 300,
       }
-    if (path.endsWith('/session?offset=3'))
+    if (path.endsWith('/session?format=raw&offset=300'))
       return {
-        entries: [
-          { id: 'reply', kind: 'assistant', text: '**Read the README.**' },
-        ],
+        text:
+          '{"type":"message","message":{"role":"assistant","content":"**Read the README.**"}}\n' +
+          '{"type":"custom","payload":"<div>"}\n',
         next: null,
       }
     return run
@@ -182,42 +197,35 @@ it('opens recorded coding activity with controls and keeps user attribution on b
   expect(coding.getAttribute('aria-expanded')).toBe('true')
   const details = await screen.findByRole('region', { name: 'Run activity' })
   expect(await within(details).findByText('Read the files')).toBeTruthy()
+  const summary = await within(details).findByRole('button', {
+    name: /Ran \d+ steps/,
+  })
+  expect(summary.getAttribute('aria-expanded')).toBe('true')
   const toolInput = await within(details).findByRole('button', { name: 'read' })
   const toolResult = within(details).getByRole('button', {
     name: 'read result',
   })
   expect(toolInput.getAttribute('aria-expanded')).toBe('false')
-  expect(toolResult.getAttribute('aria-expanded')).toBe('true')
-  expect(within(details).getByText('README content')).toBeTruthy()
   fireEvent.click(toolInput)
   expect(toolInput.getAttribute('aria-expanded')).toBe('true')
-  expect(within(details).getByText('{"path":"README.md"}')).toBeTruthy()
-  expect(within(details).queryByText('Prompt')).toBeNull()
-  fireEvent.click(
-    within(details).getByRole('button', { name: 'Load more messages' }),
-  )
+  expect(await within(details).findByText(/"path": "README.md"/)).toBeTruthy()
+  fireEvent.click(toolResult)
+  expect(await within(details).findByText('README content')).toBeTruthy()
+  expect(
+    within(details).queryByRole('button', { name: 'Show full session' }),
+  ).toBeNull()
   const response = await within(details).findByText('Read the README.')
   expect(response.getAttribute('data-streamdown')).toBe('strong')
   expect(
-    response
-      .closest('[data-streamdown]')
-      ?.parentElement?.classList.contains('bg-card'),
-  ).not.toBe(true)
-  expect(
-    within(details).getByText('Read the files').closest('.bg-muted'),
+    within(details).getByText('Read the files').closest('[data-variant=muted]'),
   ).not.toBeNull()
-  const tools = within(details).getByRole('button', {
-    name: 'Tool activity · 2 steps',
-  })
-  expect(tools.getAttribute('aria-expanded')).toBe('true')
-  fireEvent.click(tools)
-  await waitFor(() => expect(tools.getAttribute('aria-expanded')).toBe('false'))
-  fireEvent.click(tools)
-  expect(
-    (await within(details).findByRole('button', { name: 'read' })).getAttribute(
-      'aria-expanded',
-    ),
-  ).toBe('true')
+  fireEvent.click(
+    await within(details).findByRole('button', { name: 'custom' }),
+  )
+  const record = await within(details).findByText(
+    '{"type":"custom","payload":"<div>"}',
+  )
+  expect(record.querySelector('div')).toBeNull()
   const sessionWindow = within(
     screen.getByRole('region', { name: 'Coding run session' }),
   )
@@ -230,6 +238,8 @@ it('opens recorded coding activity with controls and keeps user attribution on b
     name: 'Expand activity window',
   })
   expect(expand.querySelector('.lucide-maximize-2')).not.toBeNull()
+  expect(expand.parentElement?.classList.contains('overflow-y-auto')).toBe(true)
+  expect(expand.classList.contains('absolute')).toBe(true)
   fireEvent.click(expand)
   const restore = sessionWindow.getByRole('button', {
     name: 'Restore activity window',
@@ -430,4 +440,75 @@ it('keeps the same composer through Continue, queueing, and start', async () => 
     }),
   )
   client.clear()
+})
+
+it('renders only the viewport rows of a long full coding session', async () => {
+  const id = crypto.randomUUID()
+  const startedAt = Date.now()
+  const run: Run = {
+    id,
+    status: 'completed',
+    events: [],
+    result: '',
+    prompt: 'Session',
+  }
+  const saved = Array.from({ length: 300 }, (_, index) =>
+    JSON.stringify({
+      type: 'message',
+      message: { role: 'assistant', content: 'Session item ' + index },
+    }),
+  ).join('\n')
+  request.mockImplementation(async (path: string) => {
+    if (path === 'activity')
+      return [
+        {
+          id,
+          kind: 'coding',
+          title: 'Long session',
+          startedAt,
+          status: 'completed',
+          attachments: [],
+        },
+      ]
+    if (path.includes('/session?')) return { text: saved, next: null }
+    return run
+  })
+  const height = vi
+    .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.tabIndex === 0 ? 300 : 60
+    })
+  const viewportHeight = vi
+    .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      return this.tabIndex === 0 ? 300 : 60
+    })
+  const client = new QueryClient()
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <Activity busy={false} onControl={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Long session' }))
+    const first = await screen.findByText('Session item 0')
+    const list = first.closest('ol')!
+    await waitFor(() =>
+      expect(list.querySelectorAll('li[data-index]').length).toBeGreaterThan(0),
+    )
+    expect(list.children.length).toBeLessThan(30)
+    expect(within(list).queryByText('Session item 150')).toBeNull()
+    const viewport = list.closest<HTMLElement>('[tabindex="0"]')!
+    viewport.scrollTop = 150 * 72
+    fireEvent.scroll(viewport)
+    await waitFor(() =>
+      expect(within(list).queryByText('Session item 0')).toBeNull(),
+    )
+    expect(list.children.length).toBeLessThan(30)
+    expect(Number(list.querySelector('li')?.dataset.index)).toBeGreaterThan(100)
+  } finally {
+    client.clear()
+    height.mockRestore()
+    viewportHeight.mockRestore()
+  }
 })

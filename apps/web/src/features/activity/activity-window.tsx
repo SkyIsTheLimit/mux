@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Maximize2Icon, Minimize2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -9,10 +9,12 @@ export function ActivityWindow({
   children,
   label,
   controls,
+  scrollRef,
 }: {
   children: ReactNode
   label: string
   controls?: ReactNode
+  scrollRef?: Ref<HTMLDivElement>
 }) {
   const [maximized, setMaximized] = useState(false)
   const toggleLabel = maximized
@@ -38,30 +40,30 @@ export function ActivityWindow({
       aria-label={label}
       data-activity-maximized={maximized}
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden border border-border/25 pt-12',
+        'flex min-w-0 flex-col overflow-hidden border border-border/25',
         maximized
           ? 'visible absolute inset-0 z-10 bg-background'
           : 'relative h-100 rounded-lg',
       )}
     >
-      <div className="absolute top-3 right-3 z-10">
+      <div
+        ref={scrollRef}
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-12 pb-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        style={hasControls ? { paddingBottom: controlHeight + 24 } : undefined}
+      >
         <Button
           type="button"
           variant="outline"
           size="icon"
+          className="absolute top-3 right-3 z-10"
           aria-label={toggleLabel}
           title={toggleLabel}
           onClick={() => setMaximized((current) => !current)}
         >
           {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
         </Button>
-      </div>
-      <div
-        tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        style={hasControls ? { paddingBottom: controlHeight + 24 } : undefined}
-      >
-        {children}
+        <div className="mx-auto w-full min-w-0 max-w-3xl">{children}</div>
       </div>
       {hasControls && (
         <div

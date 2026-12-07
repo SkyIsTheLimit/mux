@@ -9,3 +9,6 @@ dist/
 
 .mux/
 .mux-dev/
+
+# Local Mastra Studio build
+/packages/bot-runtime/.mastra/

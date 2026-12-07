@@ -25,5 +25,11 @@ export const runTranscriptPage = z.object({
   entries: z.array(runTranscriptEntry),
   next: runTranscriptOffset.nullable(),
 });
+export const runSessionFormat = z.enum(["transcript", "raw"]);
+export type RunSessionFormat = z.infer<typeof runSessionFormat>;
+export const rawRunSessionPage = z.object({
+  text: z.string(),
+  next: runTranscriptOffset.nullable(),
+});
 export type RunTranscriptEntry = z.infer<typeof runTranscriptEntry>;
 export type RunTranscriptPage = z.infer<typeof runTranscriptPage>;

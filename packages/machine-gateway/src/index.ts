@@ -75,7 +75,7 @@ function prepareGateway({
   return {
     app: app
       .route("/", projectRoutes(projects, runs.read))
-      .route("/runs", runRoutes(runs)),
+      .route("/runs", runRoutes(runs, model)),
     stopRun: runs.stop,
   };
 }

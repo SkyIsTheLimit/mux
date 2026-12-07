@@ -355,7 +355,7 @@ it('filters workspaces in the mobile drawer and switches to the selected workspa
 })
 
 it.each([
-  { layout: 'List', queuedGroup: 'In Progress' },
+  { layout: 'List', queuedGroup: 'In progress' },
   { layout: 'Kanban', queuedGroup: 'In progress' },
 ])(
   'starts a build without leaving the Tasks $layout view',
@@ -431,7 +431,7 @@ it.each(['List', 'Kanban'])(
     })
     const newTask = screen.getByRole('button', { name: 'New Task' })
     const taskContent = screen.getByRole('region', {
-      name: layout === 'List' ? 'Backlog' : 'Scrollable task board',
+      name: layout === 'List' ? 'To do' : 'Scrollable task board',
     })
     expect(newTask.parentElement).toBe(layoutSwitch.parentElement)
     expect(newTask.nextElementSibling).toBe(layoutSwitch)
@@ -441,7 +441,7 @@ it.each(['List', 'Kanban'])(
 
     if (layout === 'List') {
       fireEvent.click(
-        within(taskContent).getByRole('button', { name: 'Backlog' }),
+        within(taskContent).getByRole('button', { name: 'To do' }),
       )
     }
     fireEvent.click(newTask)

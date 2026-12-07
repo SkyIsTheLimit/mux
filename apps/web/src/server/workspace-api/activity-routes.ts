@@ -4,6 +4,7 @@ import {
   control,
   maxPromptRequestBytes,
   projectId,
+  runSessionFormat,
   runTranscriptOffset,
 } from '@mux/protocol'
 import { noCache } from './context.ts'
@@ -42,8 +43,15 @@ export const activityRoutes = new Hono<WorkspaceApi>()
   .get('/runs/:id/session', async (c) => {
     const id = projectId.safeParse(c.req.param('id'))
     const offset = runTranscriptOffset.safeParse(c.req.query('offset') ?? 0)
-    if (!id.success || !offset.success) return c.notFound()
-    const transcript = await c.env.service.runTranscript(id.data, offset.data)
+    const format = runSessionFormat.safeParse(
+      c.req.query('format') ?? 'transcript',
+    )
+    if (!id.success || !offset.success || !format.success) return c.notFound()
+    const transcript = await c.env.service.runTranscript(
+      id.data,
+      offset.data,
+      format.data,
+    )
     return c.json(transcript ?? null, 200, noCache)
   })
   .post(
