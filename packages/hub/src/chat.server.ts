@@ -6,6 +6,7 @@ import type { Control, MessageMention, PromptImage, Run } from '@mux/protocol'
 import { createBotCoordinator } from './bot-coordinator.server.ts'
 import type { BotEventInput } from './bot-coordinator.server.ts'
 import type { InstalledPlugin } from '@mux/plugins/files'
+import { draftPluginBinding } from './plugins/draft-tool.ts'
 import { bindMcpTools } from './plugins/mcp-tools.ts'
 import { installedPlugins } from './plugins/installed.ts'
 import { botTools } from './bot-tools.server.ts'
@@ -39,6 +40,7 @@ type BotTurn = {
   project?: RegisteredProject
   toolIds: readonly string[]
   plugins: readonly InstalledPlugin[]
+  mayDraftPlugin: boolean
   latestMessageId?: string
 }
 
@@ -151,6 +153,7 @@ function createBotChatRuntime(
             : { toolBindings: [
                 ...createHubToolBindings(tools, turn.toolIds),
                 ...await bindMcpTools(turn.plugins, botId, turn.signal, guard),
+                ...(turn.mayDraftPlugin ? [draftPluginBinding(guard)] : []),
               ] }),
         })
         const next = await serial(async () => {
@@ -253,6 +256,7 @@ function createBotChatRuntime(
       controller,
       toolIds: configuration.toolIds,
       plugins,
+      mayDraftPlugin: configuration.presetKey === "mux" && input.kind === "chat_message",
       project,
       signal: AbortSignal.any([
         controller.signal,

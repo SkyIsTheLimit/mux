@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import { mkdir, rename, rmdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { createPluginDraft } from "@mux/plugins/draft";
 import { pluginId, pluginJsonSchema } from "@mux/plugins/api";
 import { revokePluginToolGrant, writePluginToolGrant } from "@mux/plugins/grants";
 import { readPlugin } from "@mux/plugins/files";
@@ -22,12 +23,9 @@ export function registerPluginCommands(program: Command) {
     console.log(JSON.stringify(pluginJsonSchema(), null, 2));
   });
   plugin.command("init <id>").description("Scaffold an inactive plugin draft").action(async (value: string) => {
-    const id = pluginId.parse(value);
-    if (id === "mux-core") throw new Error("This ID is reserved for the Core plugin.");
-    const folder = join(drafts, id);
-    await mkdir(drafts, { recursive: true });
-    await mkdir(folder);
-    await writeFile(join(folder, "plugin.json"), JSON.stringify({ specVersion: 1, id, name: id, tools: {} }, null, 2) + "\n", { flag: "wx" });
+    const { folder } = await createPluginDraft(root, {
+      specVersion: 1, id: value, name: value, tools: {},
+    });
     console.log(folder);
   });
   plugin.command("validate <folder>").option("--json", "Print machine-readable diagnostics")
