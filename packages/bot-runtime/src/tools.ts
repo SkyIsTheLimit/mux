@@ -3,27 +3,8 @@ import { z } from "zod";
 import { builtInBotTools } from "./plugins/registry.ts";
 
 const id = z.uuid();
-const text = z.string().trim().min(1).max(8000);
-const artifact = z.object({
-  filename: text.max(180),
-  text: z.string().min(1).max(32000),
-});
-
 const definitions = {
   ...builtInBotTools,
-  createArtifact: ["Publish a new text file artifact.", artifact],
-  getArtifact: [
-    "Read a workspace artifact and its text if available.",
-    z.object({ artifactId: id }),
-  ],
-  updateArtifact: [
-    "Replace an existing text artifact with new contents.",
-    artifact.extend({ artifactId: id }),
-  ],
-  deleteArtifact: [
-    "Delete a workspace artifact when the user asks.",
-    z.object({ artifactId: id }),
-  ],
   getWorkspace: ["Get the active workspace details.", z.object({})],
   listProjects: [
     "List projects and worktrees in the active workspace.",
@@ -32,38 +13,6 @@ const definitions = {
   getProject: [
     "Get one workspace project and its worktrees.",
     z.object({ projectId: id }),
-  ],
-  submitCodingRun: [
-    "Explicitly submit a task linked to the correct worktree for coding now.",
-    z.object({ taskId: id }),
-  ],
-  getCodingRuns: [
-    "List the coding runs for a task, optionally filtered by run state.",
-    z.object({
-      taskId: id,
-      status: z
-        .enum([
-          "queued",
-          "running",
-          "completed",
-          "stopped",
-          "failed",
-          "interrupted",
-        ])
-        .optional(),
-    }),
-  ],
-  steerCodingRun: [
-    "Steer an existing active coding run by exact run ID.",
-    z.object({ runId: id, message: text }),
-  ],
-  followUpCodingRun: [
-    "Queue a follow-up on an existing active coding run by exact run ID.",
-    z.object({ runId: id, message: text }),
-  ],
-  abortCodingRun: [
-    "Abort an existing coding run by exact run ID.",
-    z.object({ runId: id }),
   ],
 } as const;
 
