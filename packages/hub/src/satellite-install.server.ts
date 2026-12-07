@@ -108,6 +108,7 @@ async function satelliteArchiveFiles(root: string) {
     'apps/web/package.json',
     'packages/bot-runtime/package.json',
     'packages/hub/package.json',
+    'packages/ui/package.json',
     ...packages.map((name) => `packages/${name}/package.json`),
     ...sources,
   ]
