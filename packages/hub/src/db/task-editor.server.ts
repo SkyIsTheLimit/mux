@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { NewTask, TaskEdit } from '@mux/protocol'
+import { createTaskStore } from '@mux/core/tasks/server'
 import { centralDispatch } from '../central-dispatch.server.ts'
 import {
   projectTargets,
@@ -47,12 +48,11 @@ export async function createTask(
 ) {
   const project = await resolveProject(db, workspaceId, input)
   const taskId = crypto.randomUUID()
-  const save = db.insert(tasks).values({
+  const save = createTaskStore(db, tasks).insert({
     id: taskId,
     workspaceId,
     title: input.title,
     description: input.description,
-    status: 'todo',
     updatedAt: Date.now(),
   })
   if (project) {
@@ -72,20 +72,12 @@ export async function createTask(
   return taskId
 }
 
-const ownedTask = (workspaceId: string) => eq(tasks.workspaceId, workspaceId)
-
-export async function readTaskStatus(
+export function readTaskStatus(
   db: Database,
   workspaceId: string,
   id: string,
 ) {
-  return (
-    await db
-      .select({ status: tasks.status })
-      .from(tasks)
-      .where(and(eq(tasks.id, id), ownedTask(workspaceId)))
-      .limit(1)
-  ).at(0)?.status
+  return createTaskStore(db, tasks).readStatus(workspaceId, id)
 }
 
 export async function editTask(
@@ -94,19 +86,16 @@ export async function editTask(
   id: string,
   input: TaskEdit,
 ) {
-  const owned = and(eq(tasks.id, id), ownedTask(workspaceId))
-  const previous = await readTaskStatus(db, workspaceId, id)
+  const store = createTaskStore(db, tasks)
+  const owned = store.owned(workspaceId, id)
+  const previous = await store.readStatus(workspaceId, id)
   if (!previous) return false
-  const save = db
-    .update(tasks)
-    .set({
-      title: input.title,
-      description: input.description,
-      ...(input.status ? { status: input.status } : {}),
-      updatedAt: Date.now(),
-    })
-    .where(owned)
-    .returning({ id: tasks.id })
+  const save = store.update(workspaceId, id, {
+    title: input.title,
+    description: input.description,
+    status: input.status,
+    updatedAt: Date.now(),
+  })
   const priorPrompts = db
     .select({
       codingRunId: codingRuns.id,
@@ -206,7 +195,7 @@ export async function removeTask(
       ),
     db.delete(codingRuns).where(eq(codingRuns.taskId, id)),
     db.delete(projectTasks).where(eq(projectTasks.taskId, id)),
-    db.delete(tasks).where(eq(tasks.id, id)),
+    createTaskStore(db, tasks).remove(workspaceId, id),
   ])
   for (const event of priorRuns)
     await centralDispatch.emit('codingRuns.all.delete', event)

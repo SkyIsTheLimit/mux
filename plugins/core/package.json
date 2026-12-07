@@ -1,0 +1,25 @@
+{
+  "name": "@mux/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./internal-plugin": "./src/internal-plugin.ts",
+    "./tasks/components": "./src/tasks/components/index.ts",
+    "./tasks/db": "./src/tasks/db/index.ts",
+    "./tasks/server": "./src/tasks/server/index.ts"
+  },
+  "scripts": {
+    "test": "node --test src/*/server/*.test.ts"
+  },
+  "dependencies": {
+    "@mux/protocol": "workspace:*",
+    "@mux/ui": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.80.0",
+    "react": "^19.2.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0"
+  }
+}

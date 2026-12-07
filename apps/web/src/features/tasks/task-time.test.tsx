@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { formatUpdatedAt } from './task-time'
+import { formatUpdatedAt } from '@mux/core/tasks/components'
 
 it('uses a fixed label until one minute has elapsed', () => {
   const now = 120_000

@@ -1,12 +1,24 @@
-import { FormFieldLabel } from '@/features/shared/form-field-label'
+import { FormFieldLabel } from '@mux/ui/form-field-label'
 import { useId, useState } from 'react'
-import { taskStatus } from '@mux/protocol'
-import { Field } from '@/components/ui/field'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import type { Machine, Task, TaskEdit } from '@mux/protocol'
-import { TaskForm } from './task-form'
-import { TaskProjectFields } from './task-project-fields'
-import { useTaskDraft } from './use-task-draft'
+import { Field } from '@mux/ui/field'
+import { NativeSelect, NativeSelectOption } from '@mux/ui/native-select'
+import type { Task, TaskEdit } from '@mux/protocol'
+import { TaskForm } from './task-form.tsx'
+import { TaskProjectFields } from './task-project-fields.tsx'
+import { useTaskDraft } from './use-task-draft.ts'
+import type { TaskProjectOption } from './task-project-option.ts'
+
+const statusLabels = {
+  todo: 'To-do',
+  in_progress: 'In Progress',
+  completed: 'Complete',
+} satisfies Record<NonNullable<TaskEdit['status']>, string>
+
+const options = Object.entries(statusLabels)
+const parseStatus = (value: string) =>
+  (Object.hasOwn(statusLabels, value)
+    ? value
+    : 'todo') as keyof typeof statusLabels
 
 export function TaskEditor({
   projects,
@@ -15,7 +27,7 @@ export function TaskEditor({
   onSave,
   onDelete,
 }: {
-  projects: NonNullable<Machine['projects']>
+  projects: readonly TaskProjectOption[]
   task: Task
   onClose: () => void
   onSave: (input: TaskEdit) => Promise<void>
@@ -23,8 +35,7 @@ export function TaskEditor({
 }) {
   const [projectId, setProject] = useState(task.projectId ?? '')
   const statusId = useId()
-  const initial = taskStatus.safeParse(task.status)
-  const [status, setStatus] = useState(initial.success ? initial.data : 'todo')
+  const [status, setStatus] = useState(() => parseStatus(task.status))
   const canEditProject = !task.hasRunHistory
   const draft = useTaskDraft({
     task,
@@ -50,13 +61,13 @@ export function TaskEditor({
           id={statusId}
           value={status}
           disabled={Boolean(draft.pending)}
-          onChange={(event) => setStatus(taskStatus.parse(event.target.value))}
+          onChange={(event) => setStatus(parseStatus(event.target.value))}
         >
-          <NativeSelectOption value="todo">To-do</NativeSelectOption>
-          <NativeSelectOption value="in_progress">
-            In Progress
-          </NativeSelectOption>
-          <NativeSelectOption value="completed">Complete</NativeSelectOption>
+          {options.map(([value, label]) => (
+            <NativeSelectOption key={value} value={value}>
+              {label}
+            </NativeSelectOption>
+          ))}
         </NativeSelect>
       </Field>
       <TaskProjectFields
