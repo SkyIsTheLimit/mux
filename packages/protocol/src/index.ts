@@ -332,20 +332,6 @@ export type ChatMessage = z.infer<typeof chatMessage>;
 export type OrchestratorChat = z.infer<typeof orchestratorChat>;
 export type Machine = z.infer<typeof machine>;
 
-export const gatewayInstanceId = z.uuidv4();
-
-export function pairedGatewayRoot(uid: number) {
-  return `/tmp/mux-pair-${uid}`;
-}
-
-export function pairedGatewayDirectory(
-  uid: number,
-  port: number,
-  instanceId: string,
-) {
-  return `${pairedGatewayRoot(uid)}/${port}-${gatewayInstanceId.parse(instanceId)}`;
-}
-
 export const satelliteRequest = z.object({
   id: z.uuid(),
   path: z.string().max(8192),

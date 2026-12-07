@@ -8,8 +8,5 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   ssr: { noExternal: ['streamdown'] },
-  environments: {
-    ssr: { build: { rolldownOptions: { external: ['@mux/bot-runtime'] } } },
-  },
   plugins: [muxDev(), devtools(), tailwindcss(), tanstackStart(), viteReact()],
 })

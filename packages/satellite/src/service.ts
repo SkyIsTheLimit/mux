@@ -2,11 +2,15 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { gatewaySnapshot, maxPromptRequestBytes, satelliteRequest } from "@mux/protocol";
-import { createSatelliteApp } from "@mux/machine-gateway";
+import { createSatelliteApp } from "./index.ts";
 import { WebSocket } from "ws";
 import { createWebSearch } from "./search-web.ts";
 import { createRunReporter } from "./report-run.ts";
-import { stateDirectory } from "./state.ts";
+import { homedir } from "node:os";
+
+function stateDirectory() {
+  return join(process.env.MUX_STATE_DIR || join(homedir(), ".mux"), "satellite");
+}
 
 type Pairing = {
   origin: string;
@@ -18,7 +22,7 @@ type Pairing = {
 };
 
 export function readPairing(): Pairing | undefined {
-  const file = join(stateDirectory("satellite"), "pairing.json");
+  const file = join(stateDirectory(), "pairing.json");
   return existsSync(file)
     ? (JSON.parse(readFileSync(file, "utf8")) as Pairing)
     : undefined;
@@ -55,7 +59,7 @@ export async function pair(
   )
     throw new Error("Invalid pairing response.");
   writeFileSync(
-    join(stateDirectory("satellite"), "pairing.json"),
+    join(stateDirectory(), "pairing.json"),
     JSON.stringify({
       id,
       token,

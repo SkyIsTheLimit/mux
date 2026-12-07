@@ -1,3 +1,4 @@
+import { createHubToolsets } from "./tools.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { createMockModel } from "@mastra/core/test-utils/llm-mock";
-import { createOrchestrator } from "./index.ts";
+import { createOrchestrator } from "@mux/bot-runtime";
 
 test("one local Mastra database persists native traces keyed by Mux bot runs", async (t) => {
   const state = await mkdtemp(join(tmpdir(), "mux-bot-"));
@@ -117,7 +118,6 @@ test("a native Mux bot run executes an explicit coding-run tool and returns its 
   });
   const bot = createOrchestrator(model, undefined, crypto.randomUUID(), {
     reasoning: null,
-    toolIds: ["submitCodingRun"],
   });
   const actions = new Proxy(
     {
@@ -142,7 +142,7 @@ test("a native Mux bot run executes an explicit coding-run tool and returns its 
     project: "Fixture",
     messages: [{ role: "user", content: "Start the chosen task." }],
     signal: AbortSignal.timeout(15000),
-    tools: actions as import("./tools.ts").BotToolActions,
+    toolsets: createHubToolsets(actions as import("./tools.ts").BotToolActions, ["submitCodingRun"]),
   });
   assert.deepEqual(deliveries, [taskId]);
   assert.equal(result.message, "Queued.");

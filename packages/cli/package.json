@@ -11,12 +11,8 @@
     "test": "node --test src/*.test.ts"
   },
   "dependencies": {
-    "@mux/machine-gateway": "workspace:*",
     "commander": "^14.0.0",
-    "ws": "^8.23.0",
-    "@mux/protocol": "workspace:*"
-  },
-  "devDependencies": {
-    "@types/ws": "^8.18.2"
+    "@mux/protocol": "workspace:*",
+    "@mux/satellite": "workspace:*"
   }
 }

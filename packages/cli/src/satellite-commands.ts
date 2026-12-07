@@ -12,7 +12,7 @@ import { webDirectory } from "./state.ts";
 export async function pairDevelopmentSatellite(
   options: { name?: string; project?: string; model?: string } = {},
 ) {
-  const { pair, readPairing } = await import("./satellite.ts");
+  const { pair, readPairing } = await import("@mux/satellite");
   if (readPairing()) return;
   const project = realpathSync(
     options.project || fileURLToPath(new URL("../../", webDirectory)),
@@ -94,7 +94,7 @@ export async function installSatellite(
 ) {
   if (development && !localHub && !options.hub && !options.code)
     await pairDevelopmentSatellite(options);
-  const { pair, readPairing } = await import("./satellite.ts");
+  const { pair, readPairing } = await import("@mux/satellite");
   if (localHub && !readPairing()) {
     privateDirectory("satellite");
     await pair(

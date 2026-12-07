@@ -1,0 +1,24 @@
+{
+  "name": "@mux/satellite",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "test": "node --test",
+    "start": "node src/daemon.ts"
+  },
+  "dependencies": {
+    "hono": "^4.13.16",
+    "@mux/coding-worker": "workspace:*",
+    "@mux/protocol": "workspace:*",
+    "ws": "^8.23.0"
+  },
+  "exports": {
+    ".": "./src/service.ts",
+    "./app": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}

@@ -5,13 +5,16 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Control, RunRequest } from "@mux/protocol";
-import { createGateway } from "./index.ts";
+import { createSatelliteApp } from "./index.ts";
+
+const createApp = (options: Parameters<typeof createSatelliteApp>[0]) =>
+  createSatelliteApp(options).app;
 
 test("runs Pi in the assigned registered worktree and forwards controls", async () => {
   const headers = { "Content-Type": "application/json" };
   const sent: Control[] = [];
   const directories: string[] = [];
-  const app = createGateway({
+  const app = createApp({
     folder: "/tmp/example",
     discover: () => ["/tmp/example", "/tmp/feature"],
     start: ({ folder }) => {
@@ -112,7 +115,7 @@ test("browses directories without returning files and adds an existing folder", 
   await mkdir(project);
   await mkdir(join(home, ".hidden"));
   await writeFile(file, "not a folder");
-  const app = createGateway({
+  const app = createApp({
     folder: home,
     discover: (path) => [path],
     start: ({ folder }) => {
@@ -160,7 +163,7 @@ test("reloads Satellite run state and keeps published artifacts on interruption"
     discover: () => [directory],
     start: () => () => {},
   };
-  const app = createGateway(options);
+  const app = createApp(options);
   const post = (body: object) => ({
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -182,7 +185,7 @@ test("reloads Satellite run state and keeps published artifacts on interruption"
   assert.equal(publish.status, 201);
   const artifactId = (await publish.json()).id;
 
-  const restored = createGateway(options);
+  const restored = createApp(options);
   const snapshot = await (await restored.request("/")).json();
   assert.equal(snapshot.runs[0].status, "interrupted");
   assert.deepEqual(snapshot.runs[0].artifactIds, [artifactId]);
@@ -198,7 +201,7 @@ test("Satellite runs four jobs in the same worktree, deduplicates requests and r
   const stateFile = join(directory, "runs.sqlite");
   const started: string[] = [];
   const finish = new Map<string, () => void>();
-  const options: Parameters<typeof createGateway>[0] = {
+  const options: Parameters<typeof createApp>[0] = {
     folder: directory,
     stateFile,
     discover: () => [directory],
@@ -212,7 +215,7 @@ test("Satellite runs four jobs in the same worktree, deduplicates requests and r
       return () => {};
     },
   };
-  const app = createGateway(options);
+  const app = createApp(options);
   const requests = Array.from({ length: 6 }, () => ({
     id: crypto.randomUUID(),
     prompt: "Test a runner",
@@ -239,7 +242,7 @@ test("Satellite runs four jobs in the same worktree, deduplicates requests and r
   assert.equal(started.at(-1), requests[4].id);
 
   const recovered: string[] = [];
-  const afterRestart = createGateway({
+  const afterRestart = createApp({
     ...options,
     start: ({ run }) => {
       recovered.push(run.id);
@@ -269,7 +272,7 @@ test("Satellite Git management runs scoped operations and syncs with a local rem
   await writeFile(join(folder, "notes.md"), "# Fixture");
   git("-C", folder, "add", "notes.md");
   const path = realpathSync(folder);
-  const app = createGateway({ folder: path });
+  const app = createApp({ folder: path });
   const command = (action: string, fields: object = {}, worktree = path) =>
     app.request("/git", {
       method: "POST",

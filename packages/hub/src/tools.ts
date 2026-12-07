@@ -72,3 +72,10 @@ export function createWebSearchTool(execute: NonNullable<BotToolActions["searchW
     },
   });
 }
+
+export function createHubToolsets(actions: BotToolActions, toolIds: readonly string[]) {
+  return {
+    mux: createBotToolset(actions, toolIds),
+    ...(actions.searchWeb && { web: { searchWeb: createWebSearchTool(actions.searchWeb) } }),
+  };
+}

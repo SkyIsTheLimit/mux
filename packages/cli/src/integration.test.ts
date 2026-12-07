@@ -19,6 +19,7 @@ import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
+import { promisify } from "node:util";
 import { machine, run } from "@mux/protocol";
 
 async function until<T>(read: () => T | Promise<T>, reason: string) {
@@ -377,6 +378,16 @@ test(
           "fixture_owner\nfixture-password\nfixture-password\n\n\n",
         );
     assert.ok(initial.includes(origin));
+    const webPid = /PID (\d+)/.exec(initial)?.[1];
+    assert.ok(webPid);
+    const processList = await promisify(execFile)("ps", ["-axo", "ppid=,command="]);
+    assert.ok(
+      processList.stdout.split("\n").some((line) => {
+        const [parent, ...command] = line.trim().split(/\s+/);
+        return parent === webPid && command.some((part) => part.endsWith("/packages/hub/src/daemon.ts"));
+      }),
+      "The Web BFF must serve requests with Hub running in a separate process.",
+    );
     assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
     const overview = await mux("hub", []);
     assert.match(overview, /Hub: installed \(running\)/);
@@ -450,7 +461,9 @@ test(
     const auth = { cookie, origin, "Content-Type": "application/json" };
     const workspacePage = await fetch(origin + "/", { headers: auth });
     assert.equal(workspacePage.status, 200);
-    if (dev) assert.match(await workspacePage.text(), /Dev Workspace/);
+    const workspaceHtml = await workspacePage.text();
+    assert.doesNotMatch(workspaceHtml, /Sign in to Mux/);
+    if (dev) assert.match(workspaceHtml, /Dev Workspace/);
     const workspace = () =>
       fetch(origin + "/api/machine", { headers: auth })
         .then((result) => result.json())
@@ -539,11 +552,11 @@ test(
       ),
     );
     for (const source of [
-      "packages/cli/src/report-run.ts",
+      "packages/satellite/src/report-run.ts",
       "packages/cli/src/satellite-commands.ts",
-      "packages/machine-gateway/src/runs/state.ts",
-      "packages/machine-gateway/src/runs/artifacts.ts",
-      "packages/machine-gateway/src/projects/git.ts",
+      "packages/satellite/src/runs/state.ts",
+      "packages/satellite/src/runs/artifacts.ts",
+      "packages/satellite/src/projects/git.ts",
     ])
       assert.ok(contents.split("\n").includes(source), source);
     assert.doesNotMatch(contents, /\.test\.ts|\.env(?:$|\.)/m);

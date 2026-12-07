@@ -211,9 +211,6 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@4.13.23)
-      '@mux/bot-runtime':
-        specifier: workspace:*
-        version: link:../../packages/bot-runtime
       '@mux/characters':
         specifier: workspace:*
         version: link:../../packages/characters
@@ -256,9 +253,6 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(@cloudflare/workers-types@5.20261125.1)(@libsql/client@0.18.0)(better-sqlite3@13.2.0)(kysely@0.29.9)
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -286,9 +280,6 @@ importers:
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
-      ws:
-        specifier: ^8.23.0
-        version: 8.23.0
     devDependencies:
       '@tanstack/devtools-vite':
         specifier: 0.8.7
@@ -308,15 +299,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.0
         version: 19.3.0(@types/react@19.3.3)
-      '@types/ws':
-        specifier: ^8.18.2
-        version: 8.18.2
       '@vitejs/plugin-react':
         specifier: ^6.0.1
         version: 6.3.0(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      drizzle-kit:
-        specifier: ^0.31.11
-        version: 0.31.11
       eslint:
         specifier: ^9.20.0
         version: 9.39.5(jiti@2.7.0)(supports-color@10.2.2)
@@ -340,13 +325,13 @@ importers:
     dependencies:
       '@mastra/core':
         specifier: latest
-        version: 1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
+        version: 1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
       '@mastra/libsql':
         specifier: 1.32.0
-        version: 1.32.0(@mastra/core@1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))
+        version: 1.32.0(@mastra/core@1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))
       '@mastra/observability':
         specifier: 1.24.3
-        version: 1.24.3(@mastra/core@1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))(zod@4.6.7)
+        version: 1.24.3(@mastra/core@1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))(zod@4.6.7)
       zod:
         specifier: ^4.0.0
         version: 4.6.7
@@ -369,22 +354,15 @@ importers:
 
   packages/cli:
     dependencies:
-      '@mux/machine-gateway':
-        specifier: workspace:*
-        version: link:../machine-gateway
       '@mux/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@mux/satellite':
+        specifier: workspace:*
+        version: link:../satellite
       commander:
         specifier: ^14.0.0
         version: 14.0.3
-      ws:
-        specifier: ^8.23.0
-        version: 8.23.0
-    devDependencies:
-      '@types/ws':
-        specifier: ^8.18.2
-        version: 8.18.2
 
   packages/coding-worker:
     dependencies:
@@ -398,11 +376,51 @@ importers:
         specifier: 1.3.27
         version: 1.3.27
 
-  packages/machine-gateway:
+  packages/hub:
     dependencies:
       '@hono/node-server':
-        specifier: ^2.1.3
-        version: 2.1.11(hono@4.13.22)
+        specifier: ^2.1.11
+        version: 2.1.11(hono@4.13.23)
+      '@mastra/core':
+        specifier: latest
+        version: 1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
+      '@mux/bot-runtime':
+        specifier: workspace:*
+        version: link:../bot-runtime
+      '@mux/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      better-auth:
+        specifier: ^1.7.28
+        version: 1.7.28(@tanstack/react-start@1.169.7(@types/react@19.3.3)(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.19)(supports-color@10.2.2)(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261125.1)(@libsql/client@0.18.0)(better-sqlite3@13.2.0)(kysely@0.29.9))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@22.20.7)(jsdom@31.0.1(@noble/hashes@2.4.0))(vite@8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@cloudflare/workers-types@5.20261125.1)(@libsql/client@0.18.0)(better-sqlite3@13.2.0)(kysely@0.29.9)
+      hono:
+        specifier: ^4.13.23
+        version: 4.13.23
+      ws:
+        specifier: ^8.23.0
+        version: 8.23.0
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+    devDependencies:
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      drizzle-kit:
+        specifier: ^0.31.11
+        version: 0.31.11
+
+  packages/protocol:
+    dependencies:
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+
+  packages/satellite:
+    dependencies:
       '@mux/coding-worker':
         specifier: workspace:*
         version: link:../coding-worker
@@ -411,13 +429,14 @@ importers:
         version: link:../protocol
       hono:
         specifier: ^4.13.16
-        version: 4.13.22
-
-  packages/protocol:
-    dependencies:
-      zod:
-        specifier: ^4.0.0
-        version: 4.6.7
+        version: 4.13.23
+      ws:
+        specifier: ^8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
 
 packages:
 
@@ -1565,8 +1584,8 @@ packages:
     resolution: {integrity: sha512-qC72D4+CDdjGqJvkFMMEAtancHUQ7/d/tAiHf64z8MopFDmcrtbcJuerDtFceuAfQJ2pDSfCKCtbqoGBNnwg0w==}
     engines: {node: '>=8'}
 
-  '@mastra/core@1.86.0':
-    resolution: {integrity: sha512-7e0Ave5r+5sUS0UfMjq7mtQ0FUVK6pkufYM+v7mNqdDrhiKL7YK+EZinexbZJajqQFRqZvbDJNixLqMK7tpuiQ==}
+  '@mastra/core@1.87.0':
+    resolution: {integrity: sha512-r2Lrwyvsd/nXeXNY1MKrTadkw9Wqnl/HVdTABHSixxs3utw/bAzUOJCidqCd1lAAwNDvyqm+FA/KmGOqeHRkcw==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       '@json-render/chat': ^0.22.0
@@ -1588,8 +1607,8 @@ packages:
       '@mastra/core': '>=1.16.0-0 <2.0.0-0'
       zod: ^3.25.0 || ^4.0.0
 
-  '@mastra/schema-compat@1.4.1':
-    resolution: {integrity: sha512-Wfr6N+7Z+GT6jGd/vrF5LzceKXDn/SkgMsySdt+RCeIDCY8c29t8ZFvHd4InBwvgWtcq7zMwFQxj4NzlRaRi9A==}
+  '@mastra/schema-compat@1.4.2':
+    resolution: {integrity: sha512-rlT079lP4T0UJR7HzIaslN2essAsTCa3AsizN1ZU6bI6AKZ6Z5fJikMIrA1mx2z4H8GVpQFxv41Go5cd2AXAOQ==}
     engines: {node: '>=22.13.0'}
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -3918,10 +3937,6 @@ packages:
     resolution: {integrity: sha512-KeJlG8IcpLk0jDFFbHUBrTs4v4fom1dCYpD5O3gPwJ1Sga63e6NOtT5Gmm0oVfNOLtwwHXcHBpk91MksLm0qZw==}
     peerDependencies:
       hono: ^4.11.2
-
-  hono@4.13.22:
-    resolution: {integrity: sha512-wncKd5/40Pj8grx0RZ2fgNIicFEmVFwIHT5UFLTnphR8I6AQWFf9c2JoM6ZJ9g8y4pMzg3sNlCVNe0m2Yclg0Q==}
-    engines: {node: '>=16.9.0'}
 
   hono@4.13.23:
     resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
@@ -6544,10 +6559,6 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@hono/node-server@2.1.11(hono@4.13.22)':
-    dependencies:
-      hono: 4.13.22
-
   '@hono/node-server@2.1.11(hono@4.13.23)':
     dependencies:
       hono: 4.13.23
@@ -6668,7 +6679,7 @@ snapshots:
     dependencies:
       '@lukeed/csprng': 1.1.0
 
-  '@mastra/core@1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)':
+  '@mastra/core@1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)':
     dependencies:
       '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14'
       '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1'
@@ -6679,7 +6690,7 @@ snapshots:
       '@ai-sdk/provider-v7': '@ai-sdk/provider@4.0.38'
       '@isaacs/ttlcache': 2.1.5
       '@lukeed/uuid': 2.0.1
-      '@mastra/schema-compat': 1.4.1(zod@4.6.7)
+      '@mastra/schema-compat': 1.4.2(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
       chat: 4.45.0(supports-color@10.2.2)(zod@4.6.7)
       croner: 10.0.1
@@ -6722,20 +6733,20 @@ snapshots:
       - zod-openapi
       - zod-to-json-schema
 
-  '@mastra/libsql@1.32.0(@mastra/core@1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))':
+  '@mastra/libsql@1.32.0(@mastra/core@1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))':
     dependencies:
       '@libsql/client': 0.18.0
-      '@mastra/core': 1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
+      '@mastra/core': 1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@mastra/observability@1.24.3(@mastra/core@1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))(zod@4.6.7)':
+  '@mastra/observability@1.24.3(@mastra/core@1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7))(zod@4.6.7)':
     dependencies:
-      '@mastra/core': 1.86.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
+      '@mastra/core': 1.87.0(supports-color@10.2.2)(typebox@1.3.27)(zod@4.6.7)
       zod: 4.6.7
 
-  '@mastra/schema-compat@1.4.1(zod@4.6.7)':
+  '@mastra/schema-compat@1.4.2(zod@4.6.7)':
     dependencies:
       json-schema-to-zod: 2.8.1
       zod: 4.6.7
@@ -9010,8 +9021,6 @@ snapshots:
       - zod
       - zod-openapi
       - zod-to-json-schema
-
-  hono@4.13.22: {}
 
   hono@4.13.23: {}
 

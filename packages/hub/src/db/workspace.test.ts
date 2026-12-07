@@ -1,3 +1,4 @@
+import type { MuxTurn } from '@mux/bot-runtime'
 import assert from 'node:assert/strict'
 import { eq } from 'drizzle-orm'
 
@@ -32,6 +33,12 @@ import { reportRun } from '../run-status.server.ts'
 import { deliverPendingRuns, queueBuild } from '../dispatch-run.server.ts'
 import { syncMachine } from '../satellite-sync.server.ts'
 import { workspaceApi } from '../workspace-api/index.ts'
+
+async function executeTool(turn: MuxTurn, name: string, input: unknown) {
+  const tool = turn.toolsets?.mux?.[name]
+  assert.ok(tool && 'execute' in tool && typeof tool.execute === 'function')
+  return tool.execute(input as never, {} as never)
+}
 
 test('SQLite fixture keeps offline builds, activity, artifacts and chat scoped to the workspace', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'mux-sqlite-'))
@@ -159,10 +166,10 @@ test('SQLite fixture keeps offline builds, activity, artifacts and chat scoped t
           const data = JSON.parse(
             turn.prompt.slice(turn.prompt.indexOf('\n') + 1),
           ) as { taskId: string; report: string }
-          assert.ok(turn.tools)
+          assert.ok(turn.toolsets)
           assert.ok(turn.skills?.read('builtin:mux/manage-tasks'))
           if (data.report === 'README updated and verified.') {
-            await turn.tools.updateTask({
+            await executeTool(turn, 'updateTask', {
               taskId: data.taskId,
               status: 'completed',
             })
@@ -171,7 +178,7 @@ test('SQLite fixture keeps offline builds, activity, artifacts and chat scoped t
           assert.match(data.report, /Tests were not run/)
           return { message: 'Bot update: docs changed; tests were not run.' }
         }
-        await turn.tools?.createTask({
+        await executeTool(turn, 'createTask', {
           title: 'Update README',
           description: 'Update README',
         })
@@ -515,7 +522,7 @@ test('SQLite fixture keeps offline builds, activity, artifacts and chat scoped t
       db,
       attachedIdentity,
       async (turn) => {
-        await turn.tools?.createArtifact({
+        await executeTool(turn, 'createArtifact', {
           filename: 'brief.md',
           text: '# Brief\nSummary',
         })

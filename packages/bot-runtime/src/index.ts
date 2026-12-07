@@ -1,16 +1,10 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import type { BotSkillSnapshot } from "./bot-skills.ts";
-import type { Agent, AgentMessageInput } from "@mastra/core/agent";
+import type { Agent, AgentMessageInput, ToolsetsInput } from "@mastra/core/agent";
 import { muxInstructions } from "./bot-files.ts";
 export { listBotSkills, loadBotSkills } from "./bot-skills.ts";
 export { readBotInstructions, saveBotInstructions } from "./bot-files.ts";
-import { createBotToolset, createWebSearchTool } from "./tools.ts";
-import type { BotToolActions } from "./tools.ts";
-export { defaultMuxToolIds } from "./tools.ts";
-export { builtInBotPlugins } from "./plugins/registry.ts";
-export type { Plugin } from "./plugins/contract.ts";
-export type { BotToolActions } from "./tools.ts";
 
 type ImageAttachment = { mimeType: string; base64: string };
 
@@ -38,7 +32,7 @@ export type MuxTurn = {
   messages: { role: "user" | "assistant"; content: string }[];
   signal: AbortSignal;
   worktrees?: { id: string; localPath: string }[];
-  tools?: BotToolActions;
+  toolsets?: ToolsetsInput;
   skills?: BotSkillSnapshot;
   triggerInstructions?: string;
 };
@@ -47,7 +41,7 @@ export function createOrchestrator(
   model: ConstructorParameters<typeof Agent>[0]["model"],
   instructions = muxInstructions,
   botId = "mux",
-  options?: { toolIds: readonly string[]; reasoning: string | null },
+  options?: { reasoning: string | null },
 ) {
   let runtime:
     ReturnType<typeof import("./local-agent.ts").createLocalAgent> | undefined;
@@ -70,7 +64,7 @@ export function createOrchestrator(
     attachments,
     signal,
     worktrees,
-    tools,
+    toolsets,
     skills,
     triggerInstructions,
   }: MuxTurn) {
@@ -104,8 +98,7 @@ export function createOrchestrator(
             metadata: { muxRunId: runId },
           },
           toolsets: {
-            ...(tools && { mux: createBotToolset(tools, options?.toolIds) }),
-            ...(tools?.searchWeb && { web: { searchWeb: createWebSearchTool(tools.searchWeb) } }),
+            ...toolsets,
             ...(readSkill && { skills: { readSkill } }),
           },
           ...(options?.reasoning &&

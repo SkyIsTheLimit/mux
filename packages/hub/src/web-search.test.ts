@@ -1,9 +1,10 @@
+import { createHubToolsets } from "./tools.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createOrchestrator } from "./index.ts";
+import { createOrchestrator } from "@mux/bot-runtime";
 import type { BotToolActions } from "./tools.ts";
 
 test("a chat bot can search for and cite a public source", async (t) => {
@@ -61,7 +62,6 @@ test("a chat bot can search for and cite a public source", async (t) => {
   });
   const bot = createOrchestrator(model, undefined, crypto.randomUUID(), {
     reasoning: null,
-    toolIds: [],
   });
   const tools = {
     searchWeb({ query }: { query: string }) {
@@ -77,7 +77,7 @@ test("a chat bot can search for and cite a public source", async (t) => {
     project: "Research",
     messages: [{ role: "user", content: "Find the Node.js stream docs." }],
     signal: AbortSignal.timeout(15000),
-    tools,
+    toolsets: createHubToolsets(tools, []),
   });
   assert.deepEqual(queries, ["Node.js streams"]);
   assert.ok(reply.message.includes(url));
