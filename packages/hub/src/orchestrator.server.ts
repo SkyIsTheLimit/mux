@@ -1,4 +1,4 @@
-import { readBotInstructions, saveBotInstructions } from '@mux/bot-runtime'
+import { readBotInstructions, saveBotInstructions } from '@mux/bot-runtime/storage'
 import {
   artifactDirectory,
   createArtifactStore,

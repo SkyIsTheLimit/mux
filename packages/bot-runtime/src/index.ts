@@ -1,5 +1,6 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
+import type { ToolBinding } from "./process-protocol.ts";
 import type { BotSkillSnapshot } from "./bot-skills.ts";
 import type { Agent, AgentMessageInput, ToolsetsInput } from "@mastra/core/agent";
 import { muxInstructions } from "./bot-files.ts";
@@ -34,6 +35,7 @@ export type MuxTurn = {
   signal: AbortSignal;
   worktrees?: { id: string; localPath: string }[];
   toolsets?: ToolsetsInput;
+  toolBindings?: ToolBinding[];
   skills?: BotSkillSnapshot;
   triggerInstructions?: string;
 };

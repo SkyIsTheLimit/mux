@@ -1,4 +1,4 @@
-import { listBotSkills } from '@mux/bot-runtime'
+import { listBotSkills } from '@mux/bot-runtime/storage'
 import { readBotConfiguration } from './db/bot-runs.server.ts'
 import type { Database } from './db/local.server.ts'
 import { botConfigurations } from './db/schema/schema.ts'

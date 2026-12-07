@@ -1,4 +1,4 @@
-import { readBotRunTrace } from '@mux/bot-runtime'
+import { readBotRunTrace } from '@mux/bot-runtime/storage'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Artifact, Session } from '@mux/protocol'

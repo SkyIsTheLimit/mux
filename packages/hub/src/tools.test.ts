@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pluginDefinition } from "./plugins/contract.ts";
 import { internalPluginTools, muxCorePlugin } from "./plugins/registry.ts";
-import { createBotToolset, defaultMuxToolIds } from "./tools.ts";
+import { createBotToolset, createHubToolBindings, defaultMuxToolIds } from "./tools.ts";
 import type { BotToolActions } from "./tools.ts";
 
 test("Mux Core classifies tools without adding or renaming tool IDs", () => {
@@ -75,6 +75,20 @@ test("bot tool grants still determine which plugin actions can run", async () =>
     Object.keys(createBotToolset(actions as BotToolActions, [])),
     [],
   );
+});
+
+test("runtime tool bindings validate input and expose only granted tools", async () => {
+  let calls = 0;
+  const actions: Partial<BotToolActions> = {
+    getTask: () => { calls += 1; return null; },
+  };
+  const bindings = createHubToolBindings(actions as BotToolActions, ["getTask", "unknown"]);
+  assert.deepEqual(bindings.map(({ id }) => id), ["getTask"]);
+  const [binding] = bindings;
+  assert.deepEqual(await binding.execute({ taskId: "invalid" }), { error: "Invalid tool arguments." });
+  assert.equal(calls, 0);
+  assert.equal(await binding.execute({ taskId: crypto.randomUUID() }), null);
+  assert.equal(calls, 1);
 });
 
 test("an MCP plugin declares connection information and classified tool names only", () => {
