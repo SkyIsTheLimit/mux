@@ -631,6 +631,7 @@ test(
     );
     for (const source of [
       "packages/ui/package.json",
+      "plugins/api/package.json",
       "plugins/core/package.json",
       "packages/satellite/src/report-run.ts",
       "packages/cli/src/satellite-commands.ts",
