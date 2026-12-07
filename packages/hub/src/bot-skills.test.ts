@@ -1,10 +1,11 @@
+import { createHubToolsets } from "./tools.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { listBotSkills, loadBotSkills } from "@mux/bot-runtime";
-import type { BotToolActions } from "@mux/bot-runtime";
+import type { BotToolActions } from "./tools.ts";
 
 test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "mux-skills-"));
@@ -143,10 +144,7 @@ test("the model reads enabled skills on demand and event guidance does not chang
   });
   const botId = "test-mux";
   const skills = await loadBotSkills(botId, "mux", []);
-  const reply = createOrchestrator(model, "Fixture bot.", botId, {
-    reasoning: null,
-    toolIds: ["updateTask"],
-  });
+  const reply = createOrchestrator(model, "Fixture bot.", botId, { reasoning: null });
   for (const event of [false, true]) {
     const result = await reply({
       runId: crypto.randomUUID(),
@@ -155,7 +153,7 @@ test("the model reads enabled skills on demand and event guidance does not chang
       prompt: event ? "Worker report fixture" : "Log a task.",
       messages: [],
       skills,
-      tools,
+      toolsets: createHubToolsets(tools, ["updateTask"]),
       ...(event && { triggerInstructions: "Follow manage-tasks for the linked task." }),
       signal: AbortSignal.timeout(15000),
     });

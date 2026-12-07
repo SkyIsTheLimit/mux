@@ -3,7 +3,7 @@ import {
   readFolderWorktrees,
   registerGitProject,
 } from './git-projects.server.ts'
-import { defaultMuxToolIds } from '@mux/bot-runtime'
+import { defaultMuxToolIds } from '../tools.ts'
 import type { GatewaySnapshot } from '@mux/protocol'
 import type { Database } from './local.server.ts'
 import {
