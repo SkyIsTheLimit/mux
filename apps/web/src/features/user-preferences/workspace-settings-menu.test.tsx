@@ -1,8 +1,14 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { buttonVariants } from '@mux/ui/button'
+import { cn } from '@mux/ui/utils'
 import { AppearanceContext } from './appearance-context'
 import { WorkspaceSettingsMenu } from './workspace-settings-menu'
 
@@ -19,6 +25,7 @@ beforeEach(() => {
 function openMenu(
   mobile = false,
   satellites?: React.ComponentProps<typeof WorkspaceSettingsMenu>['satellites'],
+  projects: React.ComponentProps<typeof WorkspaceSettingsMenu>['projects'] = [],
 ) {
   const setAppearance = vi.fn()
   render(
@@ -29,7 +36,12 @@ function openMenu(
           setAppearance,
         }}
       >
-        <WorkspaceSettingsMenu mobile={mobile} satellites={satellites} />
+        <WorkspaceSettingsMenu
+          mobile={mobile}
+          onAddProject={vi.fn()}
+          projects={projects}
+          satellites={satellites}
+        />
       </AppearanceContext>
     </QueryClientProvider>,
   )
@@ -75,7 +87,9 @@ it.each([
   const settings = await screen.findByRole('dialog', { name: 'Settings' })
   expect(settings.getAttribute('data-slot')).toBe(slot)
   if (!mobile) expect(settings.classList.contains('sm:max-w-xl')).toBe(true)
-  expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy()
+  expect(!!within(settings).queryByRole('button', { name: 'Close' })).toBe(
+    !mobile,
+  )
   expect(screen.queryByRole('menuitemradio')).toBeNull()
   const tabs = within(settings)
   expect(tabs.getByRole('tablist').getAttribute('data-variant')).toBe('line')
@@ -87,12 +101,23 @@ it.each([
   ).toBe(true)
   expect(tabs.queryByText('Manage your Mux settings.')).toBeNull()
   expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-    'Workers',
     'General',
+    'Projects',
+    'Satellites',
+    'Workers',
   ])
   expect(
-    tabs.getByRole('tab', { name: 'Workers', selected: true }),
+    tabs.getByRole('tab', { name: 'General', selected: true }),
   ).toBeTruthy()
+  fireEvent.click(tabs.getByRole('tab', { name: 'Projects' }))
+  const projects = tabs.getByRole('tabpanel', { name: 'Projects' })
+  expect(within(projects).getByText('No projects yet.')).toBeTruthy()
+  expect(
+    within(projects).getByRole('button', { name: 'Add Project' }),
+  ).toBeTruthy()
+  fireEvent.click(tabs.getByRole('tab', { name: 'Satellites' }))
+  expect(tabs.getByRole('tabpanel', { name: 'Satellites' })).toBeTruthy()
+  fireEvent.click(tabs.getByRole('tab', { name: 'Workers' }))
   const workers = tabs.getByRole('tabpanel', { name: 'Workers' })
   const shared = within(workers).getByRole('heading', { name: 'Shared' })
   expect(shared.classList.contains('text-muted-foreground/50')).toBe(true)
@@ -113,6 +138,29 @@ it.each([
   fireEvent.click(tabs.getByRole('tab', { name: 'General' }))
   expect(tabs.getByRole('tabpanel', { name: 'General' }).textContent).toBe('')
   expect(screen.getByRole('dialog', { name: 'Settings' })).toBe(settings)
+  if (mobile) {
+    const viewport = settings.closest('[data-slot="drawer-viewport"]')!
+    fireEvent.pointerDown(viewport, { pointerType: 'touch' })
+    fireEvent.pointerUp(viewport, { pointerType: 'touch' })
+    fireEvent.click(viewport)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+})
+
+it('lists each workspace project with its Satellite and folder', async () => {
+  openMenu(false, undefined, [
+    { id: 'alpha', name: 'Alpha', machine: 'Studio', path: '/repo/alpha' },
+    { id: 'beta', name: 'Beta', machine: 'Lab', path: '/repo/beta' },
+  ])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Projects' }))
+  const panel = screen.getByRole('tabpanel', { name: 'Projects' })
+  const rows = within(panel).getAllByRole('listitem')
+  expect(rows).toHaveLength(2)
+  expect(within(rows[0]).getByText('Alpha')).toBeTruthy()
+  expect(within(rows[0]).getByText('Studio · /repo/alpha')).toBeTruthy()
+  expect(within(rows[1]).getByText('Beta')).toBeTruthy()
+  expect(within(rows[1]).getByText('Lab · /repo/beta')).toBeTruthy()
 })
 
 it.each([
@@ -121,7 +169,13 @@ it.each([
 ] as const)(
   'uses the standard $size $variant trigger',
   ({ mobile, size, variant }) => {
-    render(<WorkspaceSettingsMenu mobile={mobile} />)
+    render(
+      <WorkspaceSettingsMenu
+        mobile={mobile}
+        projects={[]}
+        onAddProject={vi.fn()}
+      />,
+    )
     const trigger = screen.getByRole('button', { name: 'More options' })
     expect(trigger.className).toBe(cn(buttonVariants({ size, variant })))
   },
@@ -141,6 +195,7 @@ it.each([true, false])(
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
     const settings = await screen.findByRole('dialog', { name: 'Settings' })
+    fireEvent.click(within(settings).getByRole('tab', { name: 'Workers' }))
     fireEvent.click(
       within(settings).getByRole('button', { name: 'New Worker' }),
     )
@@ -224,6 +279,7 @@ it('creates a custom worker on the selected Satellite and lists the saved defini
   ])
   fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
   const settings = await screen.findByRole('dialog', { name: 'Settings' })
+  fireEvent.click(within(settings).getByRole('tab', { name: 'Workers' }))
   fireEvent.click(within(settings).getByRole('button', { name: 'New Worker' }))
   const form = within(screen.getByRole('dialog', { name: 'New Worker' }))
   fireEvent.change(form.getByRole('textbox', { name: 'Name' }), {

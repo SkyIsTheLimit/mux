@@ -7,14 +7,14 @@ import {
   DrawerContent,
   DrawerTitle,
   DrawerTrigger,
-} from '@/components/ui/drawer'
-import { InputGroupButton } from '@/components/ui/input-group'
+} from '@mux/ui/drawer'
+import { InputGroupButton } from '@mux/ui/input-group'
 import {
   Popover,
   PopoverContent,
   PopoverTitle,
   PopoverTrigger,
-} from '@/components/ui/popover'
+} from '@mux/ui/popover'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 import { useMobile } from '@/features/workspace/use-mobile'
 import { CodingModelPickerContent } from '@mux/core/coding-agents/components'

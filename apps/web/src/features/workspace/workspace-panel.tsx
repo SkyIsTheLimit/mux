@@ -4,25 +4,25 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@mux/ui/dialog'
 import {
   Drawer,
   DrawerClose,
   DrawerContent,
   DrawerTitle,
-} from '@/components/ui/drawer'
+} from '@mux/ui/drawer'
 import { NewTaskForm, TaskEditor } from '@/features/tasks'
 import { workspaceTabIcons, workspaceTabs } from './workspace-tabs'
 
 import { Activity } from '@/features/activity'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import { Chat } from '@/features/chat'
 import type { ReactNode } from 'react'
 import type { Control, Machine, NewTask, Task, TaskEdit } from '@mux/protocol'
 import type { WorkspaceTab } from './workspace-tabs'
 import { WorkspaceViews } from './workspace-views'
 import { XIcon } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@mux/ui/utils'
 import { WorkspaceLayout } from './workspace-layout'
 import { useMobile } from './use-mobile'
 import { useState } from 'react'

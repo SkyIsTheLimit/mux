@@ -10,17 +10,17 @@ import {
   MonitorIcon,
 } from 'lucide-react'
 import type { FolderListing, Machine } from '@mux/protocol'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { Alert, AlertDescription } from '@mux/ui/alert'
+import { Button } from '@mux/ui/button'
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '@/components/ui/empty'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
+} from '@mux/ui/empty'
+import { NativeSelect, NativeSelectOption } from '@mux/ui/native-select'
+import { Spinner } from '@mux/ui/spinner'
 import { ProjectFolderList } from './project-folder-list'
 
 type ProjectSelectorProps = {

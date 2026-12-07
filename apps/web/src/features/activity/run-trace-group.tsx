@@ -8,7 +8,7 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from '@/components/ui/trace'
+} from '@mux/ui/trace'
 
 export function RunTraceGroup({
   count,

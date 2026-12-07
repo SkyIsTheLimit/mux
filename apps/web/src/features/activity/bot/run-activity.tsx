@@ -1,4 +1,4 @@
-import { Alert, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertTitle } from '@mux/ui/alert'
 import {
   AlertTriangleIcon,
   BotIcon,
@@ -6,14 +6,14 @@ import {
   PaperclipIcon,
   UserIcon,
 } from 'lucide-react'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@mux/ui/button'
 
 import { ActivityWindow } from '../activity-window'
 import { BotRunTrace } from './run-trace'
 import { ChatMarkdown } from '@/features/chat/chat-markdown'
 import { EventActivity } from '../event-activity'
 import type { Session } from '@mux/protocol'
-import { Spinner } from '@/components/ui/spinner'
+import { Spinner } from '@mux/ui/spinner'
 import { UserMessageActivity } from '../user-message-activity'
 import { botRunActivity } from '@mux/protocol'
 import { RunStatusButton } from '../run-status-button'

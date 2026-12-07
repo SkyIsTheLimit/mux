@@ -1,5 +1,5 @@
-import { Bubble, BubbleContent } from '@/components/ui/bubble'
-import { Message, MessageContent } from '@/components/ui/message'
+import { Bubble, BubbleContent } from '@mux/ui/bubble'
+import { Message, MessageContent } from '@mux/ui/message'
 
 export function UserMessageActivity({ text }: { text: string }) {
   return (

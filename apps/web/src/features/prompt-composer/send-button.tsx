@@ -1,6 +1,6 @@
 import { ArrowUpIcon } from 'lucide-react'
-import { InputGroupButton } from '@/components/ui/input-group'
-import { Spinner } from '@/components/ui/spinner'
+import { InputGroupButton } from '@mux/ui/input-group'
+import { Spinner } from '@mux/ui/spinner'
 import { usePromptComposer } from './composer-context'
 
 export function SendButton() {

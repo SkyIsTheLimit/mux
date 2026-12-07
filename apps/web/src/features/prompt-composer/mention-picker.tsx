@@ -1,5 +1,5 @@
 import { AtSignIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import type { MentionOption } from './mentions'
 
 export function MentionPicker({

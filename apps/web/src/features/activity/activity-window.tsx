@@ -2,8 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { ReactNode, Ref } from 'react'
 import { Maximize2Icon, Minimize2Icon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Button } from '@mux/ui/button'
+import { cn } from '@mux/ui/utils'
 
 export function ActivityWindow({
   children,

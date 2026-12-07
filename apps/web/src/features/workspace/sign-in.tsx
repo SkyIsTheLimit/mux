@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import appLogo from '@/assets/app-logo.svg?url&no-inline'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@mux/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@mux/ui/card'
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+} from '@mux/ui/field'
+import { Input } from '@mux/ui/input'
 import { authClient } from '@/lib/auth-client'
 
 export function SignIn() {

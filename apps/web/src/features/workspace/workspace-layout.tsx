@@ -3,7 +3,7 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
-} from '@/components/ui/resizable'
+} from '@mux/ui/resizable'
 
 export function WorkspaceLayout({
   mobile,

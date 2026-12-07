@@ -5,56 +5,62 @@ import {
   PaletteIcon,
   SettingsIcon,
 } from 'lucide-react'
-import { use, useRef, useState } from 'react'
-import type { Machine } from '@mux/protocol'
-import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@mux/ui/dialog'
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
-  DrawerFooter,
   DrawerHeader,
   DrawerTitle,
-} from '@/components/ui/drawer'
+} from '@mux/ui/drawer'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+} from '@mux/ui/dropdown-menu'
+import type { Mode, Theme } from './theme'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@mux/ui/tabs'
+import { modes, themes } from './theme'
+import { use, useRef, useState } from 'react'
+
 import { AppearanceContext } from './appearance-context'
+import { Button } from '@mux/ui/button'
 import { CustomWorkers } from './custom-workers'
+import type { Machine } from '@mux/protocol'
 import { NewWorkerForm } from './new-worker-form'
 import { SettingsChoiceMenu } from './settings-choice-menu'
-import { modes, themes } from './theme'
-import type { Mode, Theme } from './theme'
 
 const modeChoices = Object.entries(modes) as [Mode, string][]
 const themeChoices = Object.entries(themes) as [Theme, string][]
 
 export function WorkspaceSettingsMenu({
   mobile,
+  onAddProject,
+  projects,
   satellites,
 }: {
   mobile: boolean
+  onAddProject: (returnFocus: HTMLButtonElement | null) => void
+  projects: NonNullable<Machine['projects']>
   satellites?: Machine['machines']
 }) {
   const preference = use(AppearanceContext)
   const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState('general')
   const [creating, setCreating] = useState(false)
   const restoreNewWorkerFocus = useRef(false)
   const menuButton = useRef<HTMLButtonElement>(null)
 
   function changeOpen(next: boolean) {
     setOpen(next)
-    if (!next) {
+    if (next) {
+      setTab('general')
+    } else {
       setCreating(false)
       restoreNewWorkerFocus.current = false
     }
@@ -77,15 +83,54 @@ export function WorkspaceSettingsMenu({
   )
   const title = creating ? 'New Worker' : 'Settings'
   const settingsTabs = (
-    <Tabs defaultValue="workers" className="min-h-0 w-full flex-1">
-      <TabsList
-        variant="line"
-        aria-label="Settings sections"
-        className="shrink-0"
+    <Tabs value={tab} onValueChange={setTab} className="min-h-0 w-full flex-1">
+      <div className="-mx-4 border-b px-4">
+        <TabsList
+          variant="line"
+          aria-label="Settings sections"
+          className="shrink-0"
+        >
+          <TabsTrigger value="general">General</TabsTrigger>
+          <TabsTrigger value="projects">Projects</TabsTrigger>
+          <TabsTrigger value="satellites">Satellites</TabsTrigger>
+          <TabsTrigger value="workers">Workers</TabsTrigger>
+        </TabsList>
+      </div>
+      <TabsContent value="general" className="min-h-0 overflow-y-auto" />
+      <TabsContent
+        value="projects"
+        className="min-h-0 space-y-2 overflow-y-auto"
       >
-        <TabsTrigger value="workers">Workers</TabsTrigger>
-        <TabsTrigger value="general">General</TabsTrigger>
-      </TabsList>
+        {projects.length ? (
+          <ul className="space-y-2">
+            {projects.map(({ id, name, machine, path }) => (
+              <li
+                key={id}
+                className="space-y-1 rounded-lg border p-3 wrap-anywhere"
+              >
+                <p className="font-medium">{name}</p>
+                <p className="text-muted-foreground">
+                  {machine} · {path}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="rounded-lg border border-dashed p-3 text-muted-foreground">
+            No projects yet.
+          </p>
+        )}
+        <Button
+          variant="outline"
+          onClick={() => {
+            changeOpen(false)
+            onAddProject(menuButton.current)
+          }}
+        >
+          Add Project
+        </Button>
+      </TabsContent>
+      <TabsContent value="satellites" />
       <TabsContent
         value="workers"
         className="min-h-0 space-y-3 overflow-y-auto"
@@ -122,7 +167,6 @@ export function WorkspaceSettingsMenu({
           </Button>
         </section>
       </TabsContent>
-      <TabsContent value="general" className="min-h-0 overflow-y-auto" />
     </Tabs>
   )
 
@@ -142,7 +186,7 @@ export function WorkspaceSettingsMenu({
           }
         />
         <DropdownMenuContent>
-          <DropdownMenuItem onClick={() => setOpen(true)}>
+          <DropdownMenuItem onClick={() => changeOpen(true)}>
             <SettingsIcon aria-hidden="true" />
             Settings
           </DropdownMenuItem>
@@ -182,7 +226,7 @@ export function WorkspaceSettingsMenu({
                 <DrawerTitle>{title}</DrawerTitle>
               </div>
             </DrawerHeader>
-            <div className="flex min-h-0 flex-1 px-4 pb-4">
+            <div className="flex min-h-0 flex-1 px-4 py-4">
               {creating ? (
                 <NewWorkerForm
                   satellites={satellites}
@@ -192,13 +236,6 @@ export function WorkspaceSettingsMenu({
                 settingsTabs
               )}
             </div>
-            {!creating && (
-              <DrawerFooter className="shrink-0 pt-4">
-                <DrawerClose render={<Button variant="outline" />}>
-                  Close
-                </DrawerClose>
-              </DrawerFooter>
-            )}
           </DrawerContent>
         </Drawer>
       ) : (

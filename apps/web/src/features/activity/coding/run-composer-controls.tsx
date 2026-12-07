@@ -9,10 +9,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@mux/ui/dropdown-menu'
 
-import { InputGroupButton } from '@/components/ui/input-group'
-import { Spinner } from '@/components/ui/spinner'
+import { InputGroupButton } from '@mux/ui/input-group'
+import { Spinner } from '@mux/ui/spinner'
 import { usePromptComposer } from '@/features/prompt-composer'
 
 const actions = {

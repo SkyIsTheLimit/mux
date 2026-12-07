@@ -1,22 +1,22 @@
 import { CheckIcon, ChevronUpIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { InputGroupButton } from '@/components/ui/input-group'
+import { Alert, AlertDescription } from '@mux/ui/alert'
+import { Button } from '@mux/ui/button'
+import { InputGroupButton } from '@mux/ui/input-group'
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@mux/ui/dialog'
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+} from '@mux/ui/field'
+import { Input } from '@mux/ui/input'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +25,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@mux/ui/dropdown-menu'
 import { ClearChat } from '@/features/chat'
 import { authClient } from '@/lib/auth-client'
 import { selectWorkspace } from './workspace-actions'

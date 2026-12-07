@@ -1,4 +1,4 @@
-import { InputGroupButton } from '@/components/ui/input-group'
+import { InputGroupButton } from '@mux/ui/input-group'
 import { Link2Icon } from 'lucide-react'
 
 export function LinkProjectButton({

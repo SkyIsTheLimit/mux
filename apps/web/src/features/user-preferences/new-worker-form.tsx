@@ -2,13 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { customWorkerEntry } from '@mux/protocol'
 import type { CustomWorkerTarget, Machine } from '@mux/protocol'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Button } from '@mux/ui/button'
+import { Input } from '@mux/ui/input'
+import { Label } from '@mux/ui/label'
+import { NativeSelect, NativeSelectOption } from '@mux/ui/native-select'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 import { customWorkersKey } from './custom-workers'
-import { Textarea } from '@/components/ui/textarea'
+import { Textarea } from '@mux/ui/textarea'
 
 export function NewWorkerForm({
   satellites = [],

@@ -7,8 +7,8 @@ import {
   promptImageMimeType,
 } from '@mux/protocol'
 import type { PromptImage } from '@mux/protocol'
-import { InputGroup, InputGroupTextarea } from '@/components/ui/input-group'
-import { cn } from '@/lib/utils'
+import { InputGroup, InputGroupTextarea } from '@mux/ui/input-group'
+import { cn } from '@mux/ui/utils'
 import { PromptComposerContext } from './composer-context'
 import { MentionPicker } from './mention-picker'
 import type { MentionOption, PromptMention } from './mentions'

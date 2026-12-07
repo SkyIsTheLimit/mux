@@ -5,7 +5,7 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from '@/components/ui/empty'
+} from '@mux/ui/empty'
 import { Workspace } from './workspace'
 
 const route = getRouteApi('/')

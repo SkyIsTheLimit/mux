@@ -1,7 +1,7 @@
 import { ArrowUpIcon, ChevronRightIcon, FolderIcon } from 'lucide-react'
 import type { FolderListing } from '@mux/protocol'
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import { Button } from '@mux/ui/button'
+import { Spinner } from '@mux/ui/spinner'
 
 export function ProjectFolderList({
   listing,

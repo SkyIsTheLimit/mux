@@ -4,18 +4,18 @@
   "rsc": false,
   "tsx": true,
   "tailwind": {
-    "config": "tailwind.config.js",
-    "css": "src/styles.css",
+    "config": "",
+    "css": "../../apps/web/src/styles.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
   },
   "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
-    "lib": "@/lib",
-    "hooks": "@/hooks"
+    "components": "@mux/ui",
+    "ui": "@mux/ui",
+    "utils": "@mux/ui/utils",
+    "lib": "@mux/ui",
+    "hooks": "@mux/ui/hooks"
   },
   "iconLibrary": "lucide",
   "rtl": false,

@@ -1,5 +1,5 @@
 import { ActivityIcon } from 'lucide-react'
-import { TraceIcon, TraceLine } from '@/components/ui/trace'
+import { TraceIcon, TraceLine } from '@mux/ui/trace'
 
 export function EventActivity({ text }: { text: string }) {
   return (
