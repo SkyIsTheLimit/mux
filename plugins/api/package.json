@@ -5,7 +5,8 @@
   "exports": {
     "./api": "./src/api.ts",
     "./runtime": "./src/runtime.ts",
-    "./registry": "./src/registry.ts"
+    "./registry": "./src/registry.ts",
+    "./files": "./src/files.ts"
   },
   "scripts": {
     "test": "node --test src/*.test.ts"

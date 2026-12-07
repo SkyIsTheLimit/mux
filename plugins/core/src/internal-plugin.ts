@@ -17,6 +17,11 @@ const artifact = z.object({
 export const muxCorePlugin = {
   id: "mux-core",
   name: "Mux Core",
+  skillIds: [
+    "builtin:mux/manage-tasks",
+    "builtin:mux/delegate-coding-work",
+    "builtin:mux/report-coding-run",
+  ],
   read: {
     getTask: ["Read a workspace task by ID.", z.object({ taskId: id })],
     searchTasks: [

@@ -93,10 +93,14 @@ test("runtime tool bindings validate input and expose only granted tools", async
 
 test("an MCP plugin declares connection information and classified tool names only", () => {
   const manifest = {
+    specVersion: 1,
     id: "calendar",
     name: "Calendar",
     mcp: { url: "https://calendar.example/mcp" },
-    tools: { read: ["listEvents"], write: ["createEvent"] },
+    tools: {
+      listEvents: { access: "read", description: "List events.", inputSchema: { type: "object" } },
+      createEvent: { access: "write", description: "Create an event.", inputSchema: { type: "object" } },
+    },
   };
   assert.deepEqual(pluginDefinition.parse(manifest), manifest);
   assert.equal(
@@ -106,7 +110,7 @@ test("an MCP plugin declares connection information and classified tool names on
   assert.equal(
     pluginDefinition.safeParse({
       ...manifest,
-      tools: { read: ["listEvents"], write: ["listEvents"] },
+      specVersion: 2,
     }).success,
     false,
   );

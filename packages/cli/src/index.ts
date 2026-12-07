@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Command } from "commander";
+import { registerPluginCommands } from "./plugin-commands.ts";
 import { showHubOverview } from "./hub-overview.ts";
 import { registerHubCommands, registerHubInstall } from "./hub-commands.ts";
 import {
@@ -27,6 +28,7 @@ const satellite = program
 
 const development = process.env.MUX_CLI_DEV === "1";
 
+registerPluginCommands(program);
 registerHubCommands(hub);
 registerSatelliteCommands(satellite);
 registerHubInstall(install, development);

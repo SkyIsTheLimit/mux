@@ -95,8 +95,9 @@ export async function listBotSkills(
   botId: string,
   presetKey: string | null,
   skillIds: readonly string[],
+  extraSkills: readonly Skill[] = [],
 ) {
-  return (await discoverSkills(botId, presetKey)).map(
+  return [...(await discoverSkills(botId, presetKey)), ...extraSkills].map(
     ({ id, name, description, source }) => ({
       id,
       name,
@@ -111,8 +112,9 @@ export async function loadBotSkills(
   botId: string,
   presetKey: string | null,
   skillIds: readonly string[],
+  extraSkills: readonly Skill[] = [],
 ) {
-  const enabled = (await discoverSkills(botId, presetKey)).filter(
+  const enabled = [...(await discoverSkills(botId, presetKey)), ...extraSkills].filter(
     ({ id, source }) => source === "builtin" || skillIds.includes(id),
   );
   const byId = new Map(enabled.map((skill) => [skill.id, skill.instructions]));
