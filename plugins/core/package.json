@@ -6,7 +6,10 @@
     "./internal-plugin": "./src/internal-plugin.ts",
     "./tasks/components": "./src/tasks/components/index.ts",
     "./tasks/db": "./src/tasks/db/index.ts",
-    "./tasks/server": "./src/tasks/server/index.ts"
+    "./tasks/server": "./src/tasks/server/index.ts",
+    "./chats/components": "./src/chats/components/index.ts",
+    "./chats/db": "./src/chats/db/index.ts",
+    "./chats/server": "./src/chats/server/index.ts"
   },
   "scripts": {
     "test": "node --test src/*/server/*.test.ts"
@@ -17,6 +20,8 @@
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.80.0",
     "react": "^19.2.0",
+    "@streamdown/mermaid": "1.0.4",
+    "streamdown": "^2.8.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {
