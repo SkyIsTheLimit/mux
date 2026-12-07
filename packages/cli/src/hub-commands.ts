@@ -19,7 +19,7 @@ export function registerHubInstall(install: Command, development: boolean) {
       "Create the Hub owner and initial workspace, then start the Hub",
     )
     .option("--url <origin>", "canonical browser URL")
-    .option("--port <port>", "Hub HTTP port", "3000")
+    .option("--port <port>", "Web BFF HTTP port", "3000")
     .option("--no-start", "initialize without starting the detached Hub")
     .action(async (options: { url?: string; port: string; start: boolean }) => {
       const { readHubSettings, setupHub, seedDevelopmentHub } =

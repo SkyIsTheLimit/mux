@@ -15,7 +15,10 @@ try {
   const hub = await serveHub()
   const { origin, satelliteOrigin, webOrigin, webPort } = hub
   process.send?.({ origin, satelliteOrigin, webOrigin, webPort })
-  if (!process.send) console.log(satelliteOrigin)
+  if (!process.send) {
+    console.log(`Web BFF upstream: ${origin}`)
+    console.log(`Satellite endpoint: ${satelliteOrigin}`)
+  }
   const events = channel(hubEventsChannel)
   const publishToCli = (event: unknown) => {
     if (process.connected) process.send?.({ event }, () => {})
