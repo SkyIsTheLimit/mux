@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { BotPlugin } from "./contract.ts";
+import type { Plugin } from "./contract.ts";
 
 const text = z.string().trim().min(1).max(8000);
 
@@ -18,4 +18,4 @@ export const chatManagementPlugin = {
       z.object({ message: text }),
     ],
   },
-} as const satisfies BotPlugin;
+} as const satisfies Plugin;

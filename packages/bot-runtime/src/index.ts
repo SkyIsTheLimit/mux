@@ -9,7 +9,7 @@ import { createBotToolset, createWebSearchTool } from "./tools.ts";
 import type { BotToolActions } from "./tools.ts";
 export { defaultMuxToolIds } from "./tools.ts";
 export { builtInBotPlugins } from "./plugins/registry.ts";
-export type { BotPlugin } from "./plugins/contract.ts";
+export type { Plugin } from "./plugins/contract.ts";
 export type { BotToolActions } from "./tools.ts";
 
 type ImageAttachment = { mimeType: string; base64: string };
