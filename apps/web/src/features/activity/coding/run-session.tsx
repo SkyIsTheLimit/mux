@@ -1,7 +1,7 @@
 import { ChatMarkdown } from '@/features/chat/chat-markdown'
 import type { Run } from '@mux/protocol'
-import { EventActivity } from './event-activity'
-import { UserMessageActivity } from './user-message-activity'
+import { EventActivity } from '../event-activity'
+import { UserMessageActivity } from '../user-message-activity'
 
 export function RunSession({
   prompt,

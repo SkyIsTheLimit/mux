@@ -2,8 +2,8 @@ import { ChatMarkdown } from '@/features/chat/chat-markdown'
 import { Message, MessageContent } from '@/components/ui/message'
 import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block'
 import { Trace } from '@/components/ui/trace'
-import { RunTraceStep } from './run-trace-step'
-import { UserMessageActivity } from './user-message-activity'
+import { RunTraceStep } from '../run-trace-step'
+import { UserMessageActivity } from '../user-message-activity'
 import type { CodingSessionRow as SessionRow } from './parse-coding-session'
 
 export function CodingSessionRow({ row }: { row: SessionRow }) {

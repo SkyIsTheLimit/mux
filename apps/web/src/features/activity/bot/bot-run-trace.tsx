@@ -1,8 +1,8 @@
 import type { BotRunSpan } from '@mux/protocol'
 import { TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { ActivityIcon } from 'lucide-react'
-import { RunTraceGroup } from './run-trace-group'
-import { RunTraceStep } from './run-trace-step'
+import { RunTraceGroup } from '../run-trace-group'
+import { RunTraceStep } from '../run-trace-step'
 
 export function BotRunTrace({
   trace,

@@ -8,8 +8,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
-import { BotRunActivity } from './bot-run-activity'
-import { CodingAgentActivity } from './coding-agent-activity'
+import { BotRunActivity } from './bot/bot-run-activity'
+import { CodingAgentActivity } from './coding/coding-agent-activity'
 
 const activityFilters = {
   all: 'All',

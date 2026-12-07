@@ -2,7 +2,7 @@ import { Alert, AlertTitle } from '@/components/ui/alert'
 import { PromptComposer, SendButton } from '@/features/prompt-composer'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { ActivityWindow } from './activity-window'
+import { ActivityWindow } from '../activity-window'
 import { Button } from '@/components/ui/button'
 import { CircleAlertIcon } from 'lucide-react'
 import { CodingRunComposerControls } from './coding-run-composer-controls'

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 import { CodingSessionRow } from './coding-session-row'
 import { groupCodingSession } from './group-coding-session'
-import { RunTraceGroup } from './run-trace-group'
+import { RunTraceGroup } from '../run-trace-group'
 import { parseCodingSession } from './parse-coding-session'
 import { RunSession } from './run-session'
 

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { Activity } from './activity'
+import { Activity } from '../activity'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/features/shared/use-workspace-request', () => ({
