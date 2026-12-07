@@ -834,5 +834,10 @@ test(
       );
       return run.parse(await response.json()).status === "stopped";
     }, "The Satellite did not report Stop.");
+    await mux("satellite", ["satellite", "stop"]);
+    await until(async () => !(await workspace()).online, "The Satellite did not go offline.");
+    const unavailable = await fetch(rawSessionUrl + "0", { headers: auth });
+    assert.equal(unavailable.status, 503);
+    assert.match(await unavailable.text(), /Satellite is offline/);
   },
 );

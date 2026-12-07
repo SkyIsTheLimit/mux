@@ -1,5 +1,6 @@
 import { webSearchExtension } from "./search-web.ts";
-import { rawSessionPage, transcriptPage } from "./transcript.ts";
+import { transcriptPage } from "./transcript.ts";
+import { readRawSessionPage } from "./raw-session.ts";
 import { mkdir, open, readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -209,8 +210,8 @@ async function readSessionText(folder: string, id: string) {
 }
 
 export async function readRawPiSession(folder: string, id: string, offset: number) {
-  const source = await readSessionText(folder, id);
-  if (source !== undefined) return rawSessionPage(source, offset);
+  const path = SessionManager.findById(folder, id, sessionDirectory());
+  if (path) return readRawSessionPage(path, offset);
 }
 
 export async function readPiSession(folder: string, id: string, offset: number) {

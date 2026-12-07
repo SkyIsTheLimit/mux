@@ -158,6 +158,7 @@ export function BotRunActivity({
                     ))}
                   <BotRunTrace
                     trace={detail.data.trace}
+                    status={entry.status}
                     trigger={triggerLabel[detail.data.trigger]}
                   />
                   {detail.data.reply ? (

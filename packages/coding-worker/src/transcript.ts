@@ -3,20 +3,6 @@ import type { RunTranscriptEntry, RunTranscriptPage } from "@mux/protocol";
 
 type Entry = ReturnType<SessionManager["getEntries"]>[number];
 
-export function rawSessionPage(source: string, offset: number) {
-  let end = Math.min(source.length, offset + 32_000);
-  if (
-    /[\uD800-\uDBFF]/.test(source.charAt(end - 1)) &&
-    /[\uDC00-\uDFFF]/.test(source.charAt(end))
-  ) {
-    end++;
-  }
-  return {
-    text: source.slice(offset, end),
-    next: end < source.length ? end : null,
-  };
-}
-
 function readableText(
   value: string | readonly { type: string; text?: string }[],
 ) {

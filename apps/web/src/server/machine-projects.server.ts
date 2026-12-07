@@ -102,9 +102,14 @@ export function createMachineProjects(db: Database, workspaceId: string) {
       const run = await assignedRun(db, id, { workspaceId })
       if (!run || (run.entry.status === 'queued' && !run.entry.continuation))
         return
-      return satelliteClient(run.target.machineId)
-        ?.session(id, run.target.localPath, offset, format)
-        .catch(() => undefined)
+      const gateway = satelliteClient(run.target.machineId)
+      if (!gateway) throw new GatewayRejected('The Satellite is offline.', 503)
+      try {
+        return await gateway.session(id, run.target.localPath, offset, format)
+      } catch (error) {
+        if (error instanceof GatewayRejected && error.status === 404) return
+        throw error
+      }
     },
     async git(worktreeId: string, command: GitCommand) {
       const project = await readProject(db, workspaceId, worktreeId)

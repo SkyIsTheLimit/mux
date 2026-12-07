@@ -1,21 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseSessionEntries } from "@earendil-works/pi-coding-agent";
-import { rawSessionPage, transcriptPage } from "./transcript.ts";
-
-test("raw session pages preserve every record, newline, and character", () => {
-  const header = '{"type":"session"}\r\n';
-  const source =
-    header + "x".repeat(31_999 - header.length) + "🛰" +
-    '\n{"type":"custom","payload":"<test>"}\n\n';
-  const first = rawSessionPage(source, 0);
-  assert.equal(first.next, 32_001);
-  assert.ok(first.text.endsWith("🛰"));
-  const second = rawSessionPage(source, first.next);
-  assert.equal(second.next, null);
-  assert.equal(first.text + second.text, source);
-  assert.deepEqual(rawSessionPage(source, source.length), { text: "", next: null });
-});
+import { transcriptPage } from "./transcript.ts";
 
 test("paginates all visible transcript text without exposing internal records", () => {
   const long = "x".repeat(15999) + "🛰️" + "y".repeat(300_000);

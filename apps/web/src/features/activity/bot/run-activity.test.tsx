@@ -98,3 +98,52 @@ it('opens a bot run with its recorded trigger, user message, and reply without c
   expect(screen.queryByRole('region', { name: 'Bot run activity' })).toBeNull()
   client.clear()
 })
+
+it('does not treat an unfinished recorded span as live for a completed run', async () => {
+  const id = crypto.randomUUID()
+  request.mockImplementation(async (path: string) =>
+    path === 'activity'
+      ? [
+          {
+            id,
+            kind: 'bot',
+            title: 'Finished run',
+            status: 'completed',
+            startedAt: Date.now(),
+            attachments: [],
+          },
+        ]
+      : {
+          trigger: 'manual',
+          input: null,
+          inputFromUser: false,
+          reply: 'Done',
+          trace: [
+            {
+              id: 'unfinished-span',
+              parentId: null,
+              type: 'model_generation',
+              name: 'Model span',
+              startedAt: '2026-12-04T17:36:12.000Z',
+              endedAt: null,
+              model: null,
+              provider: null,
+              tool: null,
+              error: null,
+            },
+          ],
+        },
+  )
+  const client = new QueryClient()
+  render(
+    <QueryClientProvider client={client}>
+      <Activity busy={false} onControl={vi.fn()} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Finished run' }))
+  expect(await screen.findByRole('button', { name: 'Ran 1 step' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Working 1 step' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Model span' }))
+  expect(await screen.findByText('End time was not recorded.')).toBeTruthy()
+  client.clear()
+})

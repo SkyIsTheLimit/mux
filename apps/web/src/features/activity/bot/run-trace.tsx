@@ -1,4 +1,4 @@
-import type { BotRunSpan } from '@mux/protocol'
+import type { BotRunSpan, Session } from '@mux/protocol'
 import { TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace'
 import { ActivityIcon } from 'lucide-react'
 import { RunTraceGroup } from '../run-trace-group'
@@ -7,9 +7,11 @@ import { RunTraceStep } from '../run-trace-step'
 export function BotRunTrace({
   trace,
   trigger,
+  status,
 }: {
   trace: BotRunSpan[] | null
   trigger: string
+  status: Session['status']
 }) {
   if (trace === null)
     return (
@@ -24,12 +26,13 @@ export function BotRunTrace({
       </p>
     )
 
+  const live = status === 'running'
   const startedAt = Date.parse(trace[0].startedAt)
   return (
     <RunTraceGroup
       count={trace.length}
       failed={trace.some((step) => Boolean(step.error))}
-      running={trace.some((step) => !step.endedAt && !step.error)}
+      running={live && trace.some((step) => !step.endedAt && !step.error)}
     >
       <TraceLine>
         <TraceIcon>
@@ -45,7 +48,13 @@ export function BotRunTrace({
           <RunTraceStep
             key={step.id}
             label={step.tool ?? step.name}
-            status={step.error ? 'error' : step.endedAt ? undefined : 'running'}
+            status={
+              step.error
+                ? 'error'
+                : live && !step.endedAt
+                  ? 'running'
+                  : undefined
+            }
           >
             <div className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted p-3 text-sm">
               <p>
@@ -55,6 +64,9 @@ export function BotRunTrace({
                   ? ` · ${Math.max(0, duration)} ms`
                   : ''}
               </p>
+              {!live && !step.endedAt && !step.error && (
+                <p>End time was not recorded.</p>
+              )}
               {step.model && (
                 <p>{[step.provider, step.model].filter(Boolean).join(' / ')}</p>
               )}

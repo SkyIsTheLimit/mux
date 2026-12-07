@@ -46,6 +46,7 @@ export function CodingAgentRunActivity({
     hasNextPage,
     isFetching,
     isFetchNextPageError,
+    isRefetchError,
   } = session
   useEffect(() => {
     if (wasLive.current && !live) void refetch()
@@ -87,14 +88,26 @@ export function CodingAgentRunActivity({
     rows.length,
   ])
 
+  const transcriptError = session.isError
+  const retryTranscript = transcriptError && (
+    <Button
+      type="button"
+      variant="outline"
+      className="self-start"
+      onClick={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
+    >
+      {isRefetchError ? 'Retry refreshing session' : 'Retry loading session'}
+    </Button>
+  )
   if (!rows.length && !hasNextPage)
     return (
       <>
-        {!live && !session.isPending && (
+        {(transcriptError || (!live && !session.isPending)) && (
           <p className="mb-3 text-xs text-muted-foreground">
             The Satellite transcript is unavailable. Showing saved run details.
           </p>
         )}
+        {retryTranscript}
         <RunSession {...run} />
       </>
     )
@@ -150,16 +163,7 @@ export function CodingAgentRunActivity({
           {run.result}
         </p>
       )}
-      {isFetchNextPageError && (
-        <Button
-          type="button"
-          variant="outline"
-          className="self-start"
-          onClick={() => void fetchNextPage()}
-        >
-          Retry loading session
-        </Button>
-      )}
+      {retryTranscript}
     </div>
   )
 }
