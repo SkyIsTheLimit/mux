@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from 'drizzle-orm'
-import type { BotToolActions } from '@mux/bot-runtime'
+import type { BotToolActions } from './tools.ts'
 import type { Control, Run } from '@mux/protocol'
 import { searchWeb } from './web-search.server.ts'
 import { fuzzyChatSearch } from './chat-search.server.ts'

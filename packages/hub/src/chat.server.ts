@@ -7,6 +7,7 @@ import type { Control, MessageMention, PromptImage, Run } from '@mux/protocol'
 import { createBotCoordinator } from './bot-coordinator.server.ts'
 import type { BotEventInput } from './bot-coordinator.server.ts'
 import { botTools } from './bot-tools.server.ts'
+import { createHubToolsets } from './tools.ts'
 import { botBelongsToChat, centralDispatch } from './central-dispatch.server.ts'
 import { markAbandonedChatRuns, startBotRun } from './db/bot-runs.server.ts'
 import { GatewayRejected } from './gateway.server.ts'
@@ -33,6 +34,7 @@ type BotTurn = {
   controller: AbortController
   signal: AbortSignal
   project?: RegisteredProject
+  toolIds: readonly string[]
   latestMessageId?: string
 }
 
@@ -143,7 +145,7 @@ function createBotChatRuntime(
           worktrees: turn.project?.worktrees,
           signal: turn.signal,
           skills,
-          tools,
+          toolsets: createHubToolsets(tools, turn.toolIds),
         })
         const next = await serial(async () => {
           if (active !== turn) return
@@ -241,6 +243,7 @@ function createBotChatRuntime(
       id,
       decide: runtime.decide,
       controller,
+      toolIds: configuration.toolIds,
       project,
       signal: AbortSignal.any([
         controller.signal,
