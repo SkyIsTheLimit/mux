@@ -1,5 +1,5 @@
+import { createArtifactSchema } from '@mux/core/artifacts/db'
 import {
-  index,
   integer,
   sqliteTable,
   text,
@@ -49,21 +49,6 @@ export const localFolders = sqliteTable(
   ],
 )
 
-export const artifacts = sqliteTable(
-  'artifacts',
-  {
-    id: text('id').primaryKey(),
-    workspaceId: text()
-      .notNull()
-      .references(() => workspaces.id),
-    objectKey: text('object_key').notNull().unique(),
-    filename: text('filename').notNull(),
-    category: text('category', {
-      enum: ['Markdown', 'Images', 'Others'],
-    }).notNull(),
-    mediaType: text('media_type').notNull(),
-    preview: text('preview').notNull(),
-    createdAt: integer('created_at').notNull(),
-  },
-  (t) => [index('artifacts_workspace_time').on(t.workspaceId, t.createdAt)],
+export const artifacts = createArtifactSchema(
+  () => workspaces.id,
 )

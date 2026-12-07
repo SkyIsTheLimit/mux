@@ -1,6 +1,3 @@
-export { Artifact } from './artifact'
+export { Artifact } from '@mux/core/artifacts/components'
 export { ArtifactPreview } from './artifact-preview'
 export { Artifacts } from './artifacts'
-export { FileArtifact } from './file-artifact'
-export { ImageArtifact } from './image-artifact'
-export { MarkdownArtifact } from './markdown-artifact'

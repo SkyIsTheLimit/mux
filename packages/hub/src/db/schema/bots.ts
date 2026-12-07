@@ -1,3 +1,4 @@
+import { createBotRunArtifactSchema } from '@mux/core/artifacts/db'
 import { sql } from 'drizzle-orm'
 import {
   check,
@@ -87,16 +88,7 @@ export const botRuns = sqliteTable(
   ],
 )
 
-export const botRunArtifacts = sqliteTable(
-  'bot_run_artifacts',
-  {
-    botRunId: text('bot_run_id')
-      .notNull()
-      .references(() => botRuns.id, { onDelete: 'cascade' }),
-    artifactId: text('artifact_id')
-      .notNull()
-      .unique()
-      .references(() => artifacts.id, { onDelete: 'cascade' }),
-  },
-  (t) => [primaryKey({ columns: [t.botRunId, t.artifactId] })],
+export const botRunArtifacts = createBotRunArtifactSchema(
+  () => botRuns.id,
+  () => artifacts.id,
 )

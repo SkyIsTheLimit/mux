@@ -9,7 +9,10 @@
     "./tasks/server": "./src/tasks/server/index.ts",
     "./chats/components": "./src/chats/components/index.ts",
     "./chats/db": "./src/chats/db/index.ts",
-    "./chats/server": "./src/chats/server/index.ts"
+    "./chats/server": "./src/chats/server/index.ts",
+    "./artifacts/components": "./src/artifacts/components/index.ts",
+    "./artifacts/db": "./src/artifacts/db/index.ts",
+    "./artifacts/server": "./src/artifacts/server/index.ts"
   },
   "scripts": {
     "test": "node --test src/*/server/*.test.ts"

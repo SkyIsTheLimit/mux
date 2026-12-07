@@ -1,15 +1,15 @@
 import { PaperclipIcon } from 'lucide-react'
-import { Artifact } from './artifact'
-import { artifactHref } from './artifact-data'
-import type { ArtifactViewProps } from './artifact-data'
+import { Artifact } from './artifact.tsx'
+import type { ArtifactViewProps } from './artifact-data.ts'
 
 export function FileArtifact({
   file,
+  href,
   className,
   variant = 'gallery',
 }: ArtifactViewProps) {
   return (
-    <Artifact href={artifactHref(file)} className={className}>
+    <Artifact href={href} className={className}>
       <span
         className={
           variant === 'preview'
