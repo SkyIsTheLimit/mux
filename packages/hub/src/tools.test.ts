@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pluginDefinition } from "./plugins/contract.ts";
-import { muxCorePlugin } from "./plugins/registry.ts";
+import { internalPluginTools, muxCorePlugin } from "./plugins/registry.ts";
 import { createBotToolset, defaultMuxToolIds } from "./tools.ts";
 import type { BotToolActions } from "./tools.ts";
 
 test("Mux Core classifies tools without adding or renaming tool IDs", () => {
   assert.equal(muxCorePlugin.id, "mux-core");
+  assert.deepEqual(Object.keys(internalPluginTools), [
+    ...Object.keys(muxCorePlugin.read),
+    ...Object.keys(muxCorePlugin.write),
+  ]);
   assert.deepEqual(Object.keys(muxCorePlugin.read).sort(), [
     "getArtifact", "getCodingRuns", "getTask", "searchChat", "searchTasks",
   ]);

@@ -21,14 +21,7 @@ export const muxCorePlugin = {
   },
 } as const satisfies InternalPlugin;
 
-// Preserve the tool order and IDs used by existing bot configurations.
 export const internalPluginTools = {
-  ...taskTools.read,
-  ...taskTools.write,
-  ...chatTools.read,
-  ...chatTools.write,
-  ...codingAgentTools.read,
-  ...codingAgentTools.write,
-  ...artifactTools.read,
-  ...artifactTools.write,
+  ...muxCorePlugin.read,
+  ...muxCorePlugin.write,
 } as const;
