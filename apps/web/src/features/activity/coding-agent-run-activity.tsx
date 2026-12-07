@@ -1,71 +1,96 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import type { RefObject } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { runTranscriptPage } from '@mux/protocol'
-import type { Run, RunTranscriptEntry } from '@mux/protocol'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { rawRunSessionPage } from '@mux/protocol'
+import type { Run } from '@mux/protocol'
 import { Button } from '@/components/ui/button'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
-import { ChatMarkdown } from '@/features/chat/chat-markdown'
-import { TranscriptTools } from './transcript-tools'
-import type { ToolEntry } from './transcript-tools'
+import { CodingSessionRow } from './coding-session-row'
+import { groupCodingSession } from './group-coding-session'
+import { RunTraceGroup } from './run-trace-group'
+import { parseCodingSession } from './parse-coding-session'
 import { RunSession } from './run-session'
-import { UserMessageActivity } from './user-message-activity'
 
-type TranscriptRow =
-  | Extract<RunTranscriptEntry, { kind: 'user' | 'assistant' }>
-  | { id: string; kind: 'tools'; entries: ToolEntry[] }
-
-function groupEntries(entries: RunTranscriptEntry[]) {
-  const messages: RunTranscriptEntry[] = []
-  for (const entry of entries) {
-    const id = entry.id.split('/')[0]
-    const previous = messages.at(-1)
-    if (previous?.id === id && previous.kind === entry.kind)
-      previous.text += entry.text
-    else messages.push({ ...entry, id })
-  }
-  const rows: TranscriptRow[] = []
-  for (const entry of messages) {
-    if (entry.kind === 'user' || entry.kind === 'assistant') {
-      rows.push(entry)
-      continue
-    }
-    const previous = rows.at(-1)
-    if (previous?.kind === 'tools') previous.entries.push(entry)
-    else rows.push({ id: entry.id, kind: 'tools', entries: [entry] })
-  }
-  return rows
-}
-
-export function CodingAgentRunActivity({ run }: { run: Run }) {
+export function CodingAgentRunActivity({
+  run,
+  scrollRef,
+}: {
+  run: Run
+  scrollRef: RefObject<HTMLDivElement | null>
+}) {
   const request = useWorkspaceRequest()
   const live = run.status === 'running' || run.status === 'queued'
-  const transcript = useInfiniteQuery({
+  const session = useInfiniteQuery({
     queryKey: ['run-transcript', run.id],
     initialPageParam: 0,
-    queryFn: async ({ pageParam, signal }) => {
-      const result: unknown = await request(
-        `runs/${run.id}/session?offset=${pageParam}`,
-        undefined,
-        'GET',
-        signal,
-      )
-      return runTranscriptPage.nullable().parse(result)
-    },
+    queryFn: async ({ pageParam, signal }) =>
+      rawRunSessionPage
+        .nullable()
+        .parse(
+          await request(
+            `runs/${run.id}/session?format=raw&offset=${pageParam}`,
+            undefined,
+            'GET',
+            signal,
+          ),
+        ),
     getNextPageParam: (page) => page?.next ?? undefined,
     refetchInterval: live ? 1500 : false,
     retry: false,
   })
   const wasLive = useRef(live)
-  const { refetch } = transcript
+  const {
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+  } = session
   useEffect(() => {
     if (wasLive.current && !live) void refetch()
     wasLive.current = live
   }, [live, refetch])
-  const entries = transcript.data?.pages.flatMap((page) => page?.entries ?? [])
-  if (!entries?.length)
+  const rows = useMemo(() => {
+    const pages = session.data?.pages ?? []
+    return groupCodingSession(
+      parseCodingSession(
+        pages.map((page) => page?.text ?? '').join(''),
+        !hasNextPage,
+      ),
+    )
+  }, [session.data, hasNextPage])
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 64,
+    gap: 12,
+    overscan: 5,
+  })
+  const visibleRows = virtualizer.getVirtualItems()
+  const lastVisibleIndex =
+    visibleRows.at(-1)?.index ?? Math.min(rows.length, 12) - 1
+  useEffect(() => {
+    if (
+      hasNextPage &&
+      !isFetching &&
+      !isFetchNextPageError &&
+      lastVisibleIndex >= rows.length - 3
+    )
+      void fetchNextPage()
+  }, [
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+    lastVisibleIndex,
+    rows.length,
+  ])
+
+  if (!rows.length && !hasNextPage)
     return (
       <>
-        {!live && !transcript.isPending && (
+        {!live && !session.isPending && (
           <p className="mb-3 text-xs text-muted-foreground">
             The Satellite transcript is unavailable. Showing saved run details.
           </p>
@@ -74,28 +99,48 @@ export function CodingAgentRunActivity({ run }: { run: Run }) {
       </>
     )
 
+  function renderRow(index: number) {
+    const row = rows[index]
+    if (row.kind !== 'group') return <CodingSessionRow row={row} />
+    return (
+      <RunTraceGroup
+        count={row.steps.length}
+        running={live && index === rows.length - 1}
+        failed={row.steps.some((step) => step.failed)}
+      >
+        {row.steps.map((step) => (
+          <CodingSessionRow key={step.id} row={step} />
+        ))}
+      </RunTraceGroup>
+    )
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <ol
         aria-label="Coding agent messages"
-        className="flex min-w-0 flex-col gap-3"
+        className="relative min-w-0"
+        style={
+          visibleRows.length
+            ? { height: virtualizer.getTotalSize() }
+            : undefined
+        }
       >
-        {groupEntries(entries).map((entry) => (
-          <li key={entry.id} className="min-w-0">
-            {entry.kind === 'user' ? (
-              <UserMessageActivity text={entry.text} />
-            ) : entry.kind === 'assistant' ? (
-              <div className="w-full min-w-0">
-                <span className="sr-only">Coding agent: </span>
-                <ChatMarkdown className="min-w-0 wrap-anywhere">
-                  {entry.text}
-                </ChatMarkdown>
-              </div>
-            ) : (
-              <TranscriptTools entries={entry.entries} />
-            )}
-          </li>
-        ))}
+        {visibleRows.length
+          ? visibleRows.map((item) => (
+              <li
+                key={rows[item.index].id}
+                data-index={item.index}
+                ref={virtualizer.measureElement}
+                className="absolute inset-x-0 top-0 min-w-0"
+                style={{ transform: `translateY(${item.start}px)` }}
+              >
+                {renderRow(item.index)}
+              </li>
+            ))
+          : rows
+              .slice(0, 12)
+              .map((row, index) => <li key={row.id}>{renderRow(index)}</li>)}
       </ol>
       {run.status === 'failed' && run.result && (
         <p
@@ -105,21 +150,14 @@ export function CodingAgentRunActivity({ run }: { run: Run }) {
           {run.result}
         </p>
       )}
-      {transcript.isFetchNextPageError && (
-        <p role="alert" className="text-sm text-destructive">
-          Couldn’t load the next messages.
-        </p>
-      )}
-      {transcript.hasNextPage && (
+      {isFetchNextPageError && (
         <Button
           type="button"
           variant="outline"
           className="self-start"
-          size="sm"
-          disabled={transcript.isFetching}
-          onClick={() => void transcript.fetchNextPage()}
+          onClick={() => void fetchNextPage()}
         >
-          {transcript.isFetchingNextPage ? 'Loading…' : 'Load more messages'}
+          Retry loading session
         </Button>
       )}
     </div>

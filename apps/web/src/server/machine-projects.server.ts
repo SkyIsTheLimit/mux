@@ -1,4 +1,4 @@
-import type { Control, GitCommand } from '@mux/protocol'
+import type { Control, GitCommand, RunSessionFormat } from '@mux/protocol'
 import { GatewayRejected } from './gateway.server.ts'
 import type { Database } from './db/local.server.ts'
 import {
@@ -96,14 +96,14 @@ export function createMachineProjects(db: Database, workspaceId: string) {
       if (!run) throw new GatewayRejected('This run is not available.', 404)
       const gateway = satelliteClient(run.target.machineId)
       if (!gateway) throw new GatewayRejected('The Satellite is offline.')
-      return gateway.codingModels()
+      return gateway.codingModels(id, run.target.localPath)
     },
-    async nativeSession(id: string, offset: number) {
+    async nativeSession(id: string, offset: number, format: RunSessionFormat) {
       const run = await assignedRun(db, id, { workspaceId })
       if (!run || (run.entry.status === 'queued' && !run.entry.continuation))
         return
       return satelliteClient(run.target.machineId)
-        ?.session(id, run.target.localPath, offset)
+        ?.session(id, run.target.localPath, offset, format)
         .catch(() => undefined)
     },
     async git(worktreeId: string, command: GitCommand) {

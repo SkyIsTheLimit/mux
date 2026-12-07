@@ -1,3 +1,4 @@
+import { readBotRunTrace } from '@mux/bot-runtime'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Artifact, Session } from '@mux/protocol'
@@ -22,6 +23,7 @@ export async function readBotRunActivity(
   const replyMessage = alias(messages, 'activity_reply')
   const row = await db
     .select({
+      botId: botRuns.botActorId,
       trigger: botRuns.triggerKind,
       input: messages.body,
       inputActor: actors.kind,
@@ -35,8 +37,14 @@ export async function readBotRunActivity(
     .where(and(eq(bots.workspaceId, workspaceId), eq(botRuns.id, runId)))
     .get()
   if (!row) return
-  const { inputActor, ...activity } = row
-  return { ...activity, inputFromUser: inputActor === 'human' }
+  const { botId, inputActor, ...activity } = row
+  let trace: ReturnType<typeof readBotRunTrace> | null
+  try {
+    trace = readBotRunTrace(botId, runId)
+  } catch {
+    trace = null
+  }
+  return { ...activity, inputFromUser: inputActor === 'human', trace }
 }
 
 export async function readActivity(

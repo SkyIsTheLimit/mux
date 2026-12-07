@@ -32,3 +32,5 @@ mux install satellite
 ```
 
 Enter the Hub URL and a one-use code from `mux satellite invite` on the Hub. Run `mux` on the Hub to see the web app URLs and connected Satellites.
+
+To restart a service, run `mux hub restart` on the Hub or `mux satellite restart` on the Satellite. Your existing setup and pairing are reused.

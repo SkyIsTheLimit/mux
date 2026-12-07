@@ -1,6 +1,6 @@
 import { fork, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { closeSync, lstatSync, mkdirSync, openSync, rmSync } from 'node:fs'
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, rmSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -42,8 +42,10 @@ function control(role: Role, method: 'GET' | 'POST', path = '/') {
           body += chunk
         })
         res.on('end', () => {
-          if (path === '/' || res.statusCode === 200) resolve(body)
+          if (res.statusCode === 200) resolve(body)
           else if (res.statusCode === 404) resolve(undefined)
+          else if (method === 'POST')
+            reject(new Error('Stop failed. Check the Mux service log.'))
           else reject(new Error('Could not read connected Satellites.'))
         })
         res.on('error', reject)
@@ -60,6 +62,33 @@ function control(role: Role, method: 'GET' | 'POST', path = '/') {
 
 export const processStatus = (role: Role) => control(role, 'GET')
 export const stopProcess = (role: Role) => control(role, 'POST')
+
+export async function restartProcess(role: Role) {
+  await stopProcess(role)
+  const filename = join(stateDirectory(role), 'service.lock')
+  if (existsSync(filename)) {
+    const lock = new DatabaseSync(filename, { timeout: 0 })
+    try {
+      const deadline = Date.now() + 8000
+      for (;;) {
+        try {
+          // The stop response can arrive before the daemon releases its lock.
+          lock.exec('BEGIN IMMEDIATE')
+          lock.exec('ROLLBACK')
+          break
+        } catch (error) {
+          if ((error as { errcode?: number }).errcode !== 5) throw error
+          if (Date.now() >= deadline)
+            throw new Error(`The Mux ${role} did not stop. Check its service log.`)
+          await delay(50)
+        }
+      }
+    } finally {
+      lock.close()
+    }
+  }
+  return startProcess(role)
+}
 
 export async function connectedSatellites() {
   const response = await control('hub', 'GET', '/satellites')

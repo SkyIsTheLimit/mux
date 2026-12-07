@@ -9,6 +9,7 @@ import {
 import { Button, buttonVariants } from '@/components/ui/button'
 
 import { ActivityWindow } from './activity-window'
+import { BotRunTrace } from './bot-run-trace'
 import { ChatMarkdown } from '@/features/chat/chat-markdown'
 import { EventActivity } from './event-activity'
 import type { Session } from '@mux/protocol'
@@ -49,6 +50,7 @@ export function BotRunActivity({
         ),
       ),
     enabled: expanded,
+    refetchInterval: entry.status === 'running' ? 2000 : false,
     retry: false,
   })
 
@@ -142,19 +144,22 @@ export function BotRunActivity({
         <div id={detailsId} hidden={!expanded}>
           {expanded && (
             <ActivityWindow label="Bot run activity">
-              {detail.isError ? (
+              {detail.isError && !detail.data ? (
                 <p role="alert" className="text-sm text-destructive">
                   Couldn’t load this bot run.
                 </p>
               ) : detail.data ? (
                 <div className="flex min-w-0 flex-col gap-3">
-                  <EventActivity text={triggerLabel[detail.data.trigger]} />
                   {detail.data.input &&
                     (detail.data.inputFromUser ? (
                       <UserMessageActivity text={detail.data.input} />
                     ) : (
                       <EventActivity text={detail.data.input} />
                     ))}
+                  <BotRunTrace
+                    trace={detail.data.trace}
+                    trigger={triggerLabel[detail.data.trigger]}
+                  />
                   {detail.data.reply ? (
                     <ChatMarkdown className="min-w-0 wrap-anywhere">
                       {detail.data.reply}

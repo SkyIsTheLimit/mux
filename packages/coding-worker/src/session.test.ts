@@ -53,7 +53,15 @@ test(
       'must-not-enter-the-model-context',
     )
     const { startPi, readPiSession, listCodingModels } = await import('./index.ts')
-    assert.ok((await listCodingModels()).some(({ id }) => id === 'fixture/alternate'))
+    const catalog = await listCodingModels(folder, crypto.randomUUID(), 'fixture/local:high')
+    assert.equal(catalog.defaultModel, 'fixture/local')
+    assert.ok(catalog.models.some(({ id }) => id === 'fixture/alternate'))
+    await writeFile(
+      join(agent, 'settings.json'),
+      JSON.stringify({ defaultProvider: 'fixture', defaultModel: 'alternate' }),
+    )
+    const withSettings = await listCodingModels(folder, crypto.randomUUID())
+    assert.equal(withSettings.defaultModel, 'fixture/alternate')
     const first = Promise.withResolvers<void>()
     const release = Promise.withResolvers<void>()
     const cancelling = Promise.withResolvers<void>()
@@ -199,6 +207,24 @@ test(
     assert.ok(transcript.entries.some((entry) => entry.kind === 'tool-call'))
     assert.ok(transcript.entries.some((entry) => entry.kind === 'tool-result'))
     assert.equal(await readPiSession(root, run.id, 0), undefined)
+    const forContinuation = await listCodingModels(folder, run.id)
+    assert.equal(forContinuation.defaultModel, 'fixture/local')
+    const continued = { ...run, status: 'running' as const, result: '' }
+    const continuedDone = Promise.withResolvers<void>()
+    startPi({
+      folder,
+      run: continued,
+      continuation: {
+        id: crypto.randomUUID(),
+        previousId: null,
+        requestedAt: Date.now(),
+        message: 'Resume using the default',
+      },
+      onFinish: () => continuedDone.resolve(),
+    })
+    await continuedDone.promise
+    assert.equal(continued.status, 'completed', continued.result)
+    assert.equal(JSON.parse(requests.at(-1) ?? '{}').model, 'local')
     const resumed = { ...run, status: 'running' as const, result: '' }
     const resumedDone = Promise.withResolvers<void>()
     startPi({

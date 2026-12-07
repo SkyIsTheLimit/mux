@@ -5,12 +5,16 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@mastra/core": "latest",
+    "@mastra/core": "1.86.0",
     "@mastra/libsql": "1.32.0",
     "@mastra/observability": "1.24.3",
     "zod": "^4.0.0"
   },
   "scripts": {
-    "test": "node --test src/*.test.ts"
+    "test": "node --test src/*.test.ts",
+    "studio": "node studio/start.ts"
+  },
+  "devDependencies": {
+    "mastra": "1.41.0"
   }
 }

@@ -27,6 +27,20 @@ it('opens a bot run with its recorded trigger, user message, and reply without c
           input: 'Find a match',
           inputFromUser: true,
           reply: '**I found a match.**',
+          trace: [
+            {
+              id: 'step',
+              parentId: null,
+              type: 'model_generation',
+              name: 'Model',
+              startedAt: '2026-12-04T17:36:12.000Z',
+              endedAt: '2026-12-04T17:36:12.500Z',
+              model: 'gpt-6.2-sol',
+              provider: 'openai',
+              tool: null,
+              error: 'The model provider API key expired.',
+            },
+          ],
         },
   )
   const client = new QueryClient()
@@ -55,6 +69,23 @@ it('opens a bot run with its recorded trigger, user message, and reply without c
       .getByText('I found a match.')
       .closest('[data-streamdown="strong"]'),
   ).not.toBeNull()
+  const trace = activity.getByRole('button', { name: 'Ran 1 step' })
+  expect(trace.getAttribute('aria-expanded')).toBe('true')
+  expect(
+    activity.getByText('Find a match').compareDocumentPosition(trace) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(
+    trace.compareDocumentPosition(activity.getByText('I found a match.')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  const step = activity.getByRole('button', { name: 'Model' })
+  expect(step.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(step)
+  expect(await activity.findByText('openai / gpt-6.2-sol')).toBeTruthy()
+  expect(activity.getByText('The model provider API key expired.')).toBeTruthy()
+  fireEvent.click(trace)
+  expect(trace.getAttribute('aria-expanded')).toBe('false')
   expect(activity.queryByRole('textbox')).toBeNull()
   expect(activity.queryByRole('button', { name: 'Continue' })).toBeNull()
   expect(request).toHaveBeenCalledWith(

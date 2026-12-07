@@ -1,9 +1,12 @@
+import type { LucideIcon } from 'lucide-react'
+import { TaskStatusLabel } from './task-status-label'
 import { TaskItem } from './task-item'
 import type { TaskViewProps } from './use-task-groups'
 import { cn } from '@/lib/utils'
 
 export function TaskGroup({
   label,
+  icon,
   tasks,
   now,
   className,
@@ -11,6 +14,7 @@ export function TaskGroup({
   ...actions
 }: TaskViewProps & {
   label: string
+  icon: LucideIcon
   now: number
   className?: string
   listClassName?: string
@@ -20,11 +24,8 @@ export function TaskGroup({
       aria-label={label}
       className={cn('flex min-w-0 flex-col gap-2', className)}
     >
-      <h3 className="flex items-baseline gap-2 text-sm font-medium">
-        {label}
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {tasks.length}
-        </span>
+      <h3>
+        <TaskStatusLabel icon={icon} label={label} count={tasks.length} />
       </h3>
       <ul className={cn('flex flex-col gap-2', listClassName)}>
         {tasks.map((task) => (

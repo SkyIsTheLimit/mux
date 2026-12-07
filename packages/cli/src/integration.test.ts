@@ -19,7 +19,7 @@ import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
-import { machine, run } from "@mux/protocol";
+import { codingModelCatalog, machine, run } from "@mux/protocol";
 
 async function until<T>(read: () => T | Promise<T>, reason: string) {
   for (let attempt = 0; attempt < 70; attempt += 1) {
@@ -461,6 +461,20 @@ test(
         headers: auth,
         body: JSON.stringify(body ?? {}),
       });
+    async function assertRestarted(role: "hub" | "satellite") {
+      const before = await mux(role, [role, "status"]);
+      const restarted = await mux(role, [role, "restart"]);
+      const beforePid = /PID (\d+)/.exec(before)?.[1];
+      const afterPid = /PID (\d+)/.exec(restarted)?.[1];
+      assert.ok(beforePid && afterPid, restarted);
+      assert.notEqual(afterPid, beforePid);
+      assert.match(
+        await mux(role, [role, "status"]),
+        new RegExp(`PID ${afterPid}\\b`),
+      );
+    }
+    // Restart before opening the event stream: a Hub restart closes it.
+    await assertRestarted("hub");
     const eventCli = spawn(process.execPath, [cli, "hub", "events"], {
       env: environment("hub"),
       stdio: ["ignore", "pipe", "pipe"],
@@ -568,6 +582,16 @@ test(
       /Satellite connected/,
     );
     assert.match(await mux("hub", []), /Connected Satellites:\s+- Fixture Satellite/);
+    await assertRestarted("satellite");
+    await until(async () => {
+      const overview = await mux("hub", []);
+      return /Connected Satellites:\s+- Fixture Satellite/.test(overview);
+    }, "The same Satellite did not reconnect after restart.");
+    assert.equal(
+      (await fetch(origin + "/api/machine", { headers: auth })).status,
+      200,
+    );
+
     assert.equal(
       (
         await fetch(origin + "/api/satellite/install/install.sh", {
@@ -734,6 +758,32 @@ test(
       (file) => file.includes(queued.id) && file.endsWith(".jsonl"),
     );
     assert.ok(native);
+    const modelResponse = await fetch(
+      origin + "/api/machine/runs/" + queued.id + "/models",
+      { headers: auth },
+    );
+    assert.equal(modelResponse.status, 200);
+    const modelCatalog = codingModelCatalog.parse(await modelResponse.json());
+    assert.equal(modelCatalog.defaultModel, "fixture/local");
+    assert.ok(modelCatalog.models.some(({ id }) => id === "fixture/local"));
+    const rawSessionUrl =
+      origin + "/api/machine/runs/" + queued.id + "/session?format=raw&offset=";
+    assert.equal((await fetch(rawSessionUrl + "0")).status, 401);
+    const rawSession = await until(async () => {
+      const response = await fetch(rawSessionUrl + "0", { headers: auth });
+      assert.equal(response.status, 200);
+      return (await response.json()) as { text: string; next: number | null } | null;
+    }, "The Hub did not proxy the full Satellite session.");
+    let rawText = rawSession.text;
+    let next = rawSession.next;
+    while (next !== null) {
+      const response = await fetch(rawSessionUrl + next, { headers: auth });
+      assert.equal(response.status, 200);
+      const page = (await response.json()) as { text: string; next: number | null };
+      rawText += page.text;
+      next = page.next;
+    }
+    assert.equal(rawText, await readFile(join(sessions, native), "utf8"));
     if (dev) {
       const history = await readFile(join(sessions, native), "utf8");
       assert.match(

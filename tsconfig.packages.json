@@ -1,5 +1,5 @@
 {
-  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
+  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx", "packages/bot-runtime/studio/**/*.ts"],
   "compilerOptions": {
     "target": "ES2023",
     "module": "NodeNext",

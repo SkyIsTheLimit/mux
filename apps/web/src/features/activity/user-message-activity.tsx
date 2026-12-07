@@ -1,8 +1,17 @@
+import { Bubble, BubbleContent } from '@/components/ui/bubble'
+import { Message, MessageContent } from '@/components/ui/message'
+
 export function UserMessageActivity({ text }: { text: string }) {
   return (
-    <p className="ml-auto w-fit max-w-[90%] rounded-2xl bg-muted px-3 py-2 text-sm whitespace-pre-wrap wrap-anywhere">
-      <span className="sr-only">You: </span>
-      {text}
-    </p>
+    <Message align="end">
+      <MessageContent>
+        <Bubble variant="muted">
+          <BubbleContent className="whitespace-pre-wrap">
+            <span className="sr-only">You: </span>
+            {text}
+          </BubbleContent>
+        </Bubble>
+      </MessageContent>
+    </Message>
   )
 }
