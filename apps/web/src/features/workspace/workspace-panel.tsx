@@ -33,6 +33,7 @@ export function WorkspacePanel({
   sentMessageId,
   actions,
   chatHeader,
+  afterMessages,
   desktopSettings,
   composer,
 }: {
@@ -47,6 +48,7 @@ export function WorkspacePanel({
     control: (id: string, input: Control) => Promise<boolean>
   }
   chatHeader: ReactNode
+  afterMessages?: ReactNode
   desktopSettings: ReactNode
   composer: ReactNode
 }) {
@@ -131,6 +133,7 @@ export function WorkspacePanel({
       messages={connection?.chat?.messages}
       botCount={connection?.chat?.responders?.bots.length}
       sentMessageId={sentMessageId}
+      afterMessages={afterMessages}
       className="[--chat-top:calc(max(1.25rem,env(safe-area-inset-top))+127px+var(--mux-viewport-top,0px))] [--chat-bottom:calc(116px+max(1rem,env(safe-area-inset-bottom)))] md:[--chat-top:159px] md:[--chat-bottom:82px]"
     >
       {chatHeader}

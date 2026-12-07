@@ -31,7 +31,7 @@ test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t)
     "Private instructions",
   );
 
-  const initial = await listBotSkills("one", "mux", []);
+  const initial = await listBotSkills("one", []);
   assert.deepEqual(
     initial.map(({ id, enabled }) => [id, enabled]),
     [
@@ -42,20 +42,24 @@ test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t)
       ["bot:review", false],
     ],
   );
-  const snapshot = await loadBotSkills("one", "mux", ["shared:review"]);
+  const snapshot = await loadBotSkills("one", ["shared:review"]);
   assert.match(snapshot.read("builtin:mux/report-coding-run") ?? "", /Preserve caveats/);
   assert.equal(snapshot.read("bot:review"), undefined);
   await writeSkill(shared, "Shared v2");
   assert.equal(snapshot.read("shared:review"), "Shared v1");
   assert.equal(
-    (await loadBotSkills("one", "mux", ["shared:review"])).read(
+    (await loadBotSkills("one", ["shared:review"])).read(
       "shared:review",
     ),
     "Shared v2",
   );
-  assert.equal(
-    (await loadBotSkills("two", null, ["bot:review"])).catalog.length,
-    0,
+  assert.deepEqual(
+    (await loadBotSkills("two", ["bot:review"])).catalog.map(({ id }) => id),
+    [
+      "builtin:mux/manage-tasks",
+      "builtin:mux/delegate-coding-work",
+      "builtin:mux/report-coding-run",
+    ],
   );
 });
 
@@ -142,7 +146,7 @@ test("the model reads enabled skills on demand and event guidance does not chang
     },
   });
   const botId = "test-mux";
-  const skills = await loadBotSkills(botId, "mux", []);
+  const skills = await loadBotSkills(botId, []);
   const reply = createOrchestrator(model, "Fixture bot.", botId, { toolIds: ["updateTask"], reasoning: null });
   for (const event of [false, true]) {
     const result = await reply({

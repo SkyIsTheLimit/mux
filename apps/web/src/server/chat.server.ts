@@ -28,6 +28,7 @@ type BotInput = { kind: 'chat_message'; messageId: string } | BotEventInput
 
 type BotTurn = {
   kind: BotInput['kind']
+  botName: string
   id: string
   decide: BotDecision
   controller: AbortController
@@ -173,8 +174,8 @@ function createBotChatRuntime(
         await history.failRun(turn.id)
         active = undefined
         error = turn.signal.aborted
-          ? 'Mux didn’t reply in time. Send the message again to retry.'
-          : 'Mux couldn’t reach its model. Check the model configuration and try again.'
+          ? `${turn.botName} didn’t reply in time. Send the message again to retry.`
+          : `${turn.botName} couldn’t reach its model. Check the model configuration and try again.`
         await startNextInput()
       })
     }
@@ -208,13 +209,16 @@ function createBotChatRuntime(
 
   async function start(input: BotInput, project?: RegisteredProject) {
     const id = crypto.randomUUID()
-    const instructions = decideOverride ? '' : await readBotInstructions(botId)
     const configuration = await startBotRun(db, workspaceId, botId, id, input)
-    const skills = await loadBotSkills(
-      botId,
-      configuration.presetKey,
-      configuration.skillIds,
-    ).catch(async (cause: unknown) => {
+    const [instructions, skills] = await Promise.all([
+      decideOverride
+        ? ''
+        : readBotInstructions(
+            botId,
+            configuration.presetKey === 'mux' ? undefined : '',
+          ),
+      loadBotSkills(botId, configuration.skillIds),
+    ]).catch(async (cause: unknown) => {
       await history.failRun(id)
       throw cause
     })
@@ -238,6 +242,7 @@ function createBotChatRuntime(
     const controller = new AbortController()
     const turn: BotTurn = {
       kind: input.kind,
+      botName: configuration.botName || 'The bot',
       id,
       decide: runtime.decide,
       controller,
@@ -278,6 +283,7 @@ function createBotChatRuntime(
       error = ''
     },
     pending: () => Boolean(active),
+    typing: () => active?.kind === 'chat_message',
     error: () => error,
   }
 }
@@ -326,16 +332,21 @@ export async function createWorkspaceChat(
     (botId, event) => serial(() => runtimeFor(botId).deliverEvent(event)),
   )
   const offChat = coordinator.subscribe()
-  const offCompletions = coordinator.subscribeToCompletions()
+  const offCompletions =
+    chatId === (identity.workspaceChatId ?? chatId)
+      ? coordinator.subscribeToCompletions()
+      : undefined
 
   return {
     recent: history.recent,
     dispose: () => {
       offChat()
-      offCompletions()
+      offCompletions?.()
       runtimes.forEach((runtime) => runtime.abort())
     },
     pending: () => [...runtimes.values()].some((runtime) => runtime.pending()),
+    typingBotIds: () =>
+      [...runtimes].filter(([, runtime]) => runtime.typing()).map(([id]) => id),
     error: () =>
       [...runtimes.values()].find((runtime) => runtime.error())?.error() ?? '',
     responders: coordinator.responders,

@@ -8,22 +8,28 @@ import type { createWorkspaceService } from './orchestrator.server.ts'
 
 const workspaces = new Map<string, ReturnType<typeof createWorkspaceService>>()
 
-async function getWorkspace(account: WorkspaceAccount) {
-  const key = account.workspaceId
+async function getWorkspace(account: WorkspaceAccount, chatId?: string) {
+  const db = await getHubDatabase()
+  const identity = await readWorkspace(
+    db,
+    account.workspaceId,
+    account.humanId,
+    chatId,
+  )
+  if (!identity) throw new GatewayRejected('This chat is unavailable.', 404)
+  if (chatId && chatId !== identity.workspaceChatId) await getWorkspace(account)
+
+  const key = `${identity.workspaceId}/${identity.chatId}/${identity.humanId}`
   let service = workspaces.get(key)
   if (!service) {
-    service = (async () => {
-      const db = await getHubDatabase()
-      const identity = await readWorkspace(db, key, account.humanId)
-      if (!identity)
-        throw new GatewayRejected('This workspace is unavailable.', 404)
-      const { createWorkspaceService } =
-        await import('./orchestrator.server.ts')
-      return createWorkspaceService(db, identity)
-    })().catch((error) => {
-      workspaces.delete(key)
-      throw error
-    })
+    service = import('./orchestrator.server.ts')
+      .then(({ createWorkspaceService }) =>
+        createWorkspaceService(db, identity),
+      )
+      .catch((error) => {
+        workspaces.delete(key)
+        throw error
+      })
     workspaces.set(key, service)
   }
   return service
@@ -35,8 +41,22 @@ export async function activateWorkspace(workspaceId: string) {
     await getWorkspace({ workspaceId, humanId: settings.ownerActorId })
 }
 
-export async function loadInitialMachine(account: WorkspaceAccount) {
-  return (await getWorkspace(account)).snapshot()
+export async function loadInitialMachine(
+  account: WorkspaceAccount,
+  chatId?: string,
+) {
+  const service = await getWorkspace(account, chatId).catch(
+    (error: unknown) => {
+      if (
+        !chatId ||
+        !(error instanceof GatewayRejected) ||
+        error.status !== 404
+      )
+        throw error
+      return getWorkspace(account)
+    },
+  )
+  return service.snapshot()
 }
 
 export async function relayToMachine(
@@ -45,7 +65,10 @@ export async function relayToMachine(
 ) {
   try {
     return await workspaceApi.fetch(request, {
-      service: await getWorkspace(account),
+      service: await getWorkspace(
+        account,
+        request.headers.get('X-Mux-Chat') ?? undefined,
+      ),
     })
   } catch (cause) {
     return workspaceFailure(cause)

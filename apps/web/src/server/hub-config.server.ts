@@ -62,17 +62,20 @@ export async function seedDevelopmentHub() {
   const port = Number(process.env.MUX_DEV_PORT ?? 5173)
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('Choose a development Hub port between 1 and 65535.')
-  return initializeHub({
-    username: 'dev',
-    password: 'dev',
-    name: 'Dev Workspace',
-    description: '',
-    origin: `http://127.0.0.1:${port}`,
-    port,
-  })
+  return initializeHub(
+    {
+      username: 'dev',
+      password: 'dev',
+      name: 'Dev Workspace',
+      description: '',
+      origin: `http://127.0.0.1:${port}`,
+      port,
+    },
+    true,
+  )
 }
 
-async function initializeHub(input: HubSetup) {
+async function initializeHub(input: HubSetup, seedSampleBot = false) {
   const username = input.username.toLowerCase()
 
   const db = await getHubDatabase()
@@ -115,8 +118,13 @@ async function initializeHub(input: HubSetup) {
         updatedAt: now,
       }),
       db.insert(hubs).values(settings),
-      ...workspaceRows(db, actorId, input.name.trim(), input.description.trim())
-        .statements,
+      ...workspaceRows(
+        db,
+        actorId,
+        input.name.trim(),
+        input.description.trim(),
+        seedSampleBot,
+      ).statements,
     ])
     return { ...settings, ownerActorId: actorId }
   } catch (error) {

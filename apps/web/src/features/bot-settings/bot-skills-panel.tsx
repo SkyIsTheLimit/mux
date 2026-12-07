@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
+import { botSettingsPath } from './bot-settings-path'
 
 type Skill = {
   id: string
@@ -24,19 +25,32 @@ const groups = [
   ],
 ] as const
 
-export function BotSkillsPanel({ workspaceKey }: { workspaceKey: string }) {
+export function BotSkillsPanel({
+  workspaceKey,
+  botId,
+}: {
+  workspaceKey: string
+  botId?: string
+}) {
   const request = useWorkspaceRequest()
   const client = useQueryClient()
-  const key = ['bot-skills', workspaceKey] as const
+  const key = ['bot-skills', workspaceKey, botId] as const
   const catalog = useQuery({
     queryKey: key,
     queryFn: async ({ signal }): Promise<Skill[]> =>
-      (await request('bot/skills', undefined, 'GET', signal)).skills,
+      (
+        await request(
+          botSettingsPath('skills', botId),
+          undefined,
+          'GET',
+          signal,
+        )
+      ).skills,
     retry: false,
   })
   const update = useMutation({
     mutationFn: ({ id, enabled }: Pick<Skill, 'id' | 'enabled'>) =>
-      request('bot/skills', { id, enabled }, 'PATCH'),
+      request(botSettingsPath('skills', botId), { id, enabled }, 'PATCH'),
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
   })
 

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
+import { machine } from '@mux/protocol'
 import type { MessageMention } from '@mux/protocol'
 import { chooseBotResponder } from '../bot-coordinator.server.ts'
 import { centralDispatch } from '../central-dispatch.server.ts'
@@ -87,13 +88,20 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
   const releases: Array<() => void> = []
   const prompts: Array<string | undefined> = []
   const steers: Array<{ runId: string; chat: string; body: string }> = []
-  let providerUnavailable = false
+  const failureBody = '@Mux help. @Specialist fail.'
+  const specialistOffset = failureBody.indexOf('@Specialist')
+  const specialistRange = JSON.stringify([
+    [specialistOffset, specialistOffset + '@Specialist'.length],
+  ])
   const service = await createWorkspaceService(
     db,
     identity,
     Object.assign(
       async ({ prompt }: { prompt?: string }) => {
-        if (providerUnavailable)
+        if (
+          prompt?.endsWith(failureBody) &&
+          prompt.includes('ranges [start, end): ' + specialistRange)
+        )
           throw new Error('Provider rejected credentials')
         prompts.push(prompt)
         await new Promise<void>((resolve) => releases.push(resolve))
@@ -138,6 +146,31 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     responders.bots.map(({ id }) => id),
     [botId, otherBot],
   )
+  const initialSnapshot = await service.snapshot()
+  assert.equal(initialSnapshot.chat.id, chatId)
+  assert.equal(initialSnapshot.workspaceChatId, chatId)
+  assert.ok(
+    initialSnapshot.chats.some(
+      (item) =>
+        item.id === chatId &&
+        item.title === 'Workspace Chat' &&
+        item.botId === null,
+    ),
+  )
+  assert.ok(
+    initialSnapshot.chats.some(
+      (item) =>
+        item.id !== chatId && item.title === null && item.botId === botId,
+    ),
+  )
+  assert.equal(initialSnapshot.chats.length, 2)
+  assert.deepEqual(
+    initialSnapshot.bots.map(({ id, presetKey }) => [id, presetKey]),
+    [
+      [botId, 'mux'],
+      [otherBot, null],
+    ],
+  )
   assert.equal(
     (await request('chat/responders', 'PATCH', { botActorId: outside.botId }))
       .status,
@@ -168,6 +201,7 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     (await service.snapshot()).chat.needsResponderMessageId,
     unanswered,
   )
+  assert.deepEqual((await service.snapshot()).chat.typingBotIds, [])
   assert.equal((await db.select().from(botRuns)).length, 0)
   assert.equal(
     (
@@ -237,6 +271,11 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
   )
   assert.equal((await db.select().from(messages)).length, count)
   const explicit = await send(body, mentions)
+  const wireSnapshot = machine.parse(await (await request('')).json())
+  assert.deepEqual(
+    new Set(wireSnapshot.chat?.typingBotIds),
+    new Set([botId, otherBot]),
+  )
   const currentRuns = await db.select().from(botRuns)
   const explicitRuns = currentRuns.filter(
     (run) => run.triggerMessageId === explicit,
@@ -260,11 +299,20 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     persisted.map(({ messageId, ...value }) => value),
     mentions,
   )
-  for (const release of releases) release()
+  releases.shift()?.()
+  for (
+    let i = 0;
+    (await service.snapshot()).chat.typingBotIds.length === 2 && i < 20;
+    i += 1
+  )
+    await setTimeout(5)
+  assert.equal((await service.snapshot()).chat.typingBotIds.length, 1)
+  releases.shift()?.()
   for (let i = 0; (await service.snapshot()).chat.pending && i < 20; i += 1)
     await setTimeout(5)
   const snapshot = await service.snapshot()
   assert.equal(snapshot.chat.pending, false)
+  assert.deepEqual(snapshot.chat.typingBotIds, [])
   const replies = snapshot.chat.messages.filter(
     ({ role, replyToMessageId }) =>
       role === 'assistant' && replyToMessageId === explicit,
@@ -281,18 +329,32 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
   })
   assert.equal((await db.select().from(botRuns)).length, 3)
 
-  providerUnavailable = true
-  const failedMessageId = await send('Try the unavailable provider')
+  const failureId = await send(failureBody, [
+    mention(0, '@Mux', botId),
+    mention(specialistOffset, '@Specialist', otherBot),
+  ])
+  const finishMux = releases.shift()
+  assert.ok(finishMux)
+  finishMux()
   for (let i = 0; (await service.snapshot()).chat.pending && i < 20; i += 1)
     await setTimeout(5)
-  const [failed] = await db
+  const results = await db
     .select()
     .from(botRuns)
-    .where(eq(botRuns.triggerMessageId, failedMessageId))
+    .where(eq(botRuns.triggerMessageId, failureId))
+  const failed = results.find((run) => run.botActorId === otherBot)
+  const finished = results.find((run) => run.botActorId === botId)
+  assert.ok(failed)
+  assert.ok(finished)
   assert.equal(failed.status, 'failed')
   assert.equal(failed.replyMessageId, null)
+  assert.equal(finished.status, 'completed')
+  assert.ok(finished.replyMessageId)
+  const final = (await service.snapshot()).chat
+  assert.equal(final.pending, false)
+  assert.deepEqual(final.typingBotIds, [])
   assert.match(
-    (await service.snapshot()).chat.error,
-    /check the model configuration/i,
+    final.error,
+    /^Specialist couldn’t reach its model.*check the model configuration/i,
   )
 })

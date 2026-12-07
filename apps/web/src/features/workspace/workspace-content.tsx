@@ -15,6 +15,7 @@ import { AskBotButton } from '@/features/bot-settings/ask-bot-button'
 import { Button } from '@/components/ui/button'
 import { CircleAlertIcon } from 'lucide-react'
 import type { Machine } from '@mux/protocol'
+import { WorkspaceMenu } from './workspace-menu'
 import { MuxAvatar } from './mux-avatar'
 import { ProjectSelector as ProjectBrowser } from './project-selector'
 import { Spinner } from '@/components/ui/spinner'
@@ -22,6 +23,8 @@ import { WorkspacePanel } from './workspace-panel'
 import { WorkspaceSelectorButton } from './workspace-selector-button'
 import { WorkspaceSettingsMenu } from '@/features/user-preferences/workspace-settings-menu'
 import { useChatDraft } from '@/features/chat'
+import { ChatTitle } from '@/features/chat/chat-title'
+import { BotTypingIndicator } from '@/features/chat/bot-typing-indicator'
 import { useMachine } from './use-machine'
 import { useMobile } from './use-mobile'
 import { useVisualViewport } from './use-visual-viewport'
@@ -41,8 +44,15 @@ export function WorkspaceContent({
   const [projectsOpen, setProjectsOpen] = useState(false)
   const projectBrowserTrigger = useRef<HTMLButtonElement>(null)
   const projectBackButton = useRef<HTMLButtonElement>(null)
+  const initialChatId = initialConnection?.chat?.id
+  const draftKey =
+    initialConnection?.workspaceChatId &&
+    initialChatId &&
+    initialChatId !== initialConnection.workspaceChatId
+      ? `${workspaceKey}:${initialChatId}`
+      : workspaceKey
   const { draft, draftMentions, setDraft, clearSentDraft } =
-    useChatDraft(workspaceKey)
+    useChatDraft(draftKey)
   useVisualViewport()
   const machine = useMachine(initialConnection)
   const {
@@ -73,6 +83,12 @@ export function WorkspaceContent({
   const chat = connection?.chat
   const alert = error || chat?.error
   const responders = chat?.responders
+  const openChat = connection?.chats?.find(({ id }) => id === chat?.id)
+  const chatBot = connection?.bots?.find(({ id }) => id === openChat?.botId)
+  const showChatTitle = openChat && !chatBot
+  const typingBots = responders?.bots.filter(({ id }) =>
+    chat?.typingBotIds?.includes(id),
+  )
   const askMessageId = chat?.needsResponderMessageId
 
   useEffect(() => {
@@ -127,28 +143,44 @@ export function WorkspaceContent({
           sending={sending}
           sentMessageId={sentMessageId}
           actions={{ build, createTask, edit, remove, control }}
+          afterMessages={
+            showChatTitle &&
+            !!typingBots?.length && (
+              <BotTypingIndicator names={typingBots.map(({ name }) => name)} />
+            )
+          }
           chatHeader={
             <header
               data-chat-edge="top"
               className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1 px-4 pt-[calc(max(1.25rem,env(safe-area-inset-top))+var(--mux-viewport-top,0px))] pb-4 md:py-6"
             >
-              <MuxAvatar
-                pending={sendingChat || chat?.pending}
-                workspaceKey={workspaceKey}
-                mobile={mobile === true}
-              />
+              {showChatTitle ? (
+                <ChatTitle title={openChat.title} />
+              ) : (
+                <MuxAvatar
+                  pending={sendingChat || chat?.pending}
+                  workspaceKey={workspaceKey}
+                  mobile={mobile === true}
+                  bot={chatBot}
+                />
+              )}
               <div className="pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] right-4 md:hidden">
                 <WorkspaceSettingsMenu
                   mobile
                   satellites={connection?.machines}
                 />
               </div>
-              {loading && (
-                <Spinner
-                  className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+var(--mux-viewport-top,0px))] left-[max(0.75rem,env(safe-area-inset-left))] z-10"
-                  aria-label="Connecting to the machine"
+              <div className="pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] left-[max(1rem,env(safe-area-inset-left))] flex items-center gap-2">
+                <WorkspaceMenu
+                  active={workspaceKey}
+                  workspaces={workspaces}
+                  bots={connection?.bots ?? []}
+                  chats={connection?.chats ?? []}
+                  activeChatId={chat?.id}
+                  workspaceChatId={connection?.workspaceChatId}
                 />
-              )}
+                {loading && <Spinner aria-label="Connecting to the machine" />}
+              </div>
             </header>
           }
           composer={
@@ -189,7 +221,7 @@ export function WorkspaceContent({
                 key={workspaceKey}
                 className="mx-auto w-full md:max-w-[500px]"
                 placeholder="Hi, what are we working on today?"
-                label="Message Mux"
+                label={`Message ${chatBot?.name ?? (openChat ? 'chat' : 'Mux')}`}
                 text={draft}
                 draftMentions={draftMentions}
                 mentionOptions={responders?.bots}

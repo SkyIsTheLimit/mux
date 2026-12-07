@@ -5,6 +5,8 @@ import {
   listArtifacts,
 } from './db/artifacts.server.ts'
 import { createBotProfileStore } from './db/bot-profile.server.ts'
+import { readBotConfiguration } from './db/bot-runs.server.ts'
+import { createWorkspaceBot } from './db/create-bot.server.ts'
 import type { BotProfile } from './db/bot-profile.server.ts'
 import { readActivity, readBotRunActivity } from './db/activity.server.ts'
 import { readRuns } from './db/coding-runs.server.ts'
@@ -19,7 +21,11 @@ import type {
 } from '@mux/protocol'
 import type { Database } from './db/local.server.ts'
 import type { WorkspaceIdentity } from './db/workspace.server.ts'
-import { readProject } from './db/workspace.server.ts'
+import {
+  readProject,
+  readWorkspaceBots,
+  readWorkspaceChats,
+} from './db/workspace.server.ts'
 import { GatewayRejected } from './gateway.server.ts'
 import {
   createTask,
@@ -35,6 +41,26 @@ import { createWorkspaceChat } from './chat.server.ts'
 import { queueBuild } from './dispatch-run.server.ts'
 import { satelliteClient } from './satellites.server.ts'
 
+const botWrites = new WeakMap<Database, Map<string, Promise<unknown>>>()
+
+function serializeBotWrite<T>(
+  db: Database,
+  workspaceId: string,
+  write: () => Promise<T>,
+) {
+  let pending = botWrites.get(db)
+  if (!pending) {
+    pending = new Map()
+    botWrites.set(db, pending)
+  }
+  const writes = pending
+  const next = (writes.get(workspaceId) ?? Promise.resolve()).then(write, write)
+  writes.set(workspaceId, next)
+  return next.finally(() => {
+    if (writes.get(workspaceId) === next) writes.delete(workspaceId)
+  })
+}
+
 export async function createWorkspaceService(
   db: Database,
   workspace: WorkspaceIdentity,
@@ -49,8 +75,17 @@ export async function createWorkspaceService(
     return next
   }
 
-  const profile = createBotProfileStore(db, workspace)
-  const skills = createBotSkills(db, workspace)
+  const writeBot = <T>(operation: () => Promise<T>) =>
+    serializeBotWrite(db, workspaceId, operation)
+  const profile = (botId = workspace.botId) =>
+    createBotProfileStore(db, { ...workspace, botId })
+  const skills = (botId = workspace.botId) =>
+    createBotSkills(db, { ...workspace, botId })
+  async function requireBot(botId: string) {
+    const bot = await readBotConfiguration(db, workspaceId, botId)
+    if (!bot) throw new GatewayRejected('Bot not found in this workspace.', 404)
+    return bot
+  }
   const store = createArtifactStore(db, workspaceId, directory)
   const machine = createMachineProjects(db, workspaceId)
   const chat = await createWorkspaceChat(
@@ -67,21 +102,34 @@ export async function createWorkspaceService(
   return {
     dispose: chat.dispose,
     customWorkers: createCustomWorkers(db),
-    botProfile: profile.read,
-    saveBotProfile: (value: BotProfile) => serial(() => profile.save(value)),
-    botSkills: skills.list,
-    setBotSkill: (id: string, enabled: boolean) =>
-      serial(() => skills.set(id, enabled)),
-    botInstructions: () => readBotInstructions(workspace.botId),
-    saveBotInstructions: (text: string) =>
-      serial(() => saveBotInstructions(workspace.botId, text)),
+    createBot: () => writeBot(() => createWorkspaceBot(db, workspace)),
+    botProfile: (botId?: string) => profile(botId).read(),
+    saveBotProfile: (value: BotProfile, botId?: string) =>
+      writeBot(() => profile(botId).save(value)),
+    botSkills: (botId?: string) => skills(botId).list(),
+    setBotSkill: (id: string, enabled: boolean, botId?: string) =>
+      writeBot(() => skills(botId).set(id, enabled)),
+    botInstructions: async (botId = workspace.botId) =>
+      readBotInstructions(
+        botId,
+        (await requireBot(botId)).presetKey === 'mux' ? undefined : '',
+      ),
+    saveBotInstructions: (text: string, botId = workspace.botId) =>
+      writeBot(async () => {
+        await requireBot(botId)
+        await saveBotInstructions(botId, text)
+      }),
     snapshot: () =>
       serial(async () => {
         const snapshot = await machine.snapshot()
         const tasks = await readProjectTasks(db, workspaceId)
         return {
           ...snapshot,
+          bots: await readWorkspaceBots(db, workspaceId),
+          workspaceChatId: workspace.workspaceChatId ?? workspace.chatId,
+          chats: await readWorkspaceChats(db, workspaceId, workspace.humanId),
           chat: {
+            id: workspace.chatId,
             messages: await chat.recent(100),
             tasks: tasks.map(({ machineIds, ...task }) => ({
               ...task,
@@ -90,6 +138,7 @@ export async function createWorkspaceService(
               ),
             })),
             pending: chat.pending(),
+            typingBotIds: chat.typingBotIds(),
             responders: await chat.responders(),
             needsResponderMessageId: chat.needsResponderMessageId(),
             error: chat.error(),

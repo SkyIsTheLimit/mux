@@ -30,12 +30,14 @@ export function Chat({
   messages,
   botCount = 0,
   sentMessageId,
+  afterMessages,
   children,
   className,
 }: {
   messages?: readonly ChatMessage[]
   botCount?: number
   sentMessageId?: string
+  afterMessages?: ReactNode
   children?: ReactNode
   className?: string
 }) {
@@ -100,6 +102,7 @@ export function Chat({
                 </ChatMessageBubble>
               </div>
             ))}
+            {afterMessages}
           </div>
         </div>
         {showJumpButton && (

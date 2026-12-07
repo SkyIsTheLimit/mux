@@ -30,7 +30,7 @@ export function WorkspaceAccess() {
 
   return (
     <Workspace
-      key={data.workspaceKey}
+      key={`${data.workspaceKey}:${data.snapshot.chat.id}`}
       workspaceKey={data.workspaceKey}
       initialConnection={data.snapshot}
       workspaces={data.workspaces}

@@ -12,14 +12,18 @@ import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { actors } from './schema.ts'
 import { artifacts, workspaces } from './workspace.ts'
 
-export const chats = sqliteTable('chats', {
-  workspaceId: text()
-    .notNull()
-    .references(() => workspaces.id)
-    .unique(),
-  id: text('id').primaryKey(),
-  createdAt: integer('created_at').notNull(),
-})
+export const chats = sqliteTable(
+  'chats',
+  {
+    workspaceId: text()
+      .notNull()
+      .references(() => workspaces.id),
+    id: text('id').primaryKey(),
+    createdAt: integer('created_at').notNull(),
+    title: text('title'),
+  },
+  (t) => [index('chats_workspace_time').on(t.workspaceId, t.createdAt)],
+)
 
 export const chatMembers = sqliteTable(
   'chat_members',
