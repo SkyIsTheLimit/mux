@@ -6,7 +6,7 @@
     "dev": "pnpm hub:dev",
     "hub:dev": "pnpm cli hub start",
     "satellite:dev": "pnpm cli satellite start",
-    "lint": "pnpm -r --if-present lint",
+    "lint": "node scripts/check-internal-plugin-boundaries.mts && pnpm -r --if-present lint",
     "typecheck": "tsc -p tsconfig.packages.json && pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "test:dev": "MUX_TEST_DEV=1 pnpm --filter @mux/cli test",

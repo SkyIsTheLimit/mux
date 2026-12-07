@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Plugin } from "./contract.ts";
+import type { InternalPlugin } from "./contract.ts";
 
 const id = z.uuid();
 const artifact = z.object({
@@ -27,4 +27,4 @@ export const artifactsPlugin = {
       z.object({ artifactId: id }),
     ],
   },
-} as const satisfies Plugin;
+} as const satisfies InternalPlugin;

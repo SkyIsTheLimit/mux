@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Task } from '@mux/protocol'
 import { describe, expect, it, vi } from 'vitest'
-import { KanbanBoard } from './kanban-board'
+import { KanbanBoard } from '@mux/tasks/ui'
 
 const project = {
   id: 'project',

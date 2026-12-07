@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Task } from '@mux/protocol'
 import { describe, expect, it, vi } from 'vitest'
-import { TaskList } from './task-list'
+import { TaskList } from '@mux/tasks/ui'
 
 const project = {
   id: 'project',

@@ -1,22 +1,25 @@
 import type { ReactNode } from 'react'
 import type { ChatMessage } from '@mux/protocol'
-import { ArtifactPreview } from '@/features/artifacts'
-import { Bubble, BubbleContent } from '@/components/ui/bubble'
-import { Message, MessageContent } from '@/components/ui/message'
-import { cn } from '@/lib/utils'
-import { ChatMarkdown } from './chat-markdown'
+import { Bubble, BubbleContent } from '@mux/ui/bubble'
+import { Message, MessageContent } from '@mux/ui/message'
+import { cn } from '@mux/ui/utils'
+import { ChatMarkdown } from './chat-markdown.tsx'
 
 export function ChatMessageBubble({
   message: { role, content, attachments, authorName },
-  showBotName,
+  showAuthorName,
   children,
+  renderAttachment,
 }: {
   message: ChatMessage
-  showBotName: boolean
+  showAuthorName: boolean
   children?: ReactNode
+  renderAttachment?: (
+    attachment: ChatMessage['attachments'][number],
+  ) => ReactNode
 }) {
   const isUser = role === 'user'
-  const botName = isUser ? undefined : authorName
+  const senderName = isUser ? undefined : authorName
   return (
     <Message align={isUser ? 'end' : 'start'}>
       <MessageContent>
@@ -32,24 +35,22 @@ export function ChatMessageBubble({
               !isUser && 'bg-card text-card-foreground',
             )}
           >
-            {!(showBotName && botName) && (
+            {!(showAuthorName && senderName) && (
               <span className="sr-only">
-                {isUser ? 'You' : (botName ?? 'Mux')}:{' '}
+                {isUser ? 'You' : (senderName ?? 'Assistant')}:{' '}
               </span>
             )}
             <ChatMarkdown className="min-w-0 wrap-break-word text-foreground/75">
               {content}
             </ChatMarkdown>
-            {attachments.length > 0 && (
+            {renderAttachment && attachments.length > 0 && (
               <div className="mt-2 flex min-w-0 flex-col gap-2">
-                {attachments.map((file) => (
-                  <ArtifactPreview key={file.id} file={file} />
-                ))}
+                {attachments.map(renderAttachment)}
               </div>
             )}
-            {showBotName && botName && (
+            {showAuthorName && senderName && (
               <div className="mt-1 text-xs font-medium text-muted-foreground/50">
-                {botName}
+                {senderName}
               </div>
             )}
           </BubbleContent>

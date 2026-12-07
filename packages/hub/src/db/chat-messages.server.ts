@@ -1,5 +1,6 @@
+import { createMessageStore } from '@mux/chats/server'
 import type { MessageMention } from '@mux/protocol'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { desc, eq, inArray, sql } from 'drizzle-orm'
 import { artifactMetadata } from './artifacts.server.ts'
 import { removeChatRuns } from './bot-runs.server.ts'
 import type { Database } from './local.server.ts'
@@ -22,96 +23,24 @@ export function createChatMessages(
   db: Database,
   { humanId, botId, chatId }: ChatParticipants,
 ) {
-  function messageValues(authorActorId: string, body: string) {
-    return {
-      id: crypto.randomUUID(),
-      chatId,
-      authorActorId,
-      createdAt: Date.now(),
-      body,
-    }
-  }
-  function findMentions(ids: string[]) {
-    return db
-      .select({
-        messageId: messageMentions.messageId,
-        startOffset: messageMentions.startOffset,
-        endOffset: messageMentions.endOffset,
-        mentionedActorId: messageMentions.mentionedActorId,
-      })
-      .from(messageMentions)
-      .where(inArray(messageMentions.messageId, ids))
-      .orderBy(asc(messageMentions.startOffset))
-  }
-
+  const store = createMessageStore(
+    db,
+    { messages, messageMentions, messageAttachments },
+    chatId,
+  )
   return {
-    async sendHuman(
+    sendHuman(
       body: string,
       mentions: MessageMention[] = [],
       artifactIds: string[] = [],
     ) {
-      const message = messageValues(humanId, body)
-      await db.batch([
-        db.insert(messages).values(message),
-        ...(artifactIds.length
-          ? [
-              db
-                .insert(messageAttachments)
-                .values(
-                  artifactIds.map((artifactId) => ({
-                    messageId: message.id,
-                    artifactId,
-                  })),
-                ),
-            ]
-          : []),
-        ...(mentions.length
-          ? [
-              db
-                .insert(messageMentions)
-                .values(
-                  mentions.map((mention) => ({
-                    ...mention,
-                    messageId: message.id,
-                  })),
-                ),
-            ]
-          : []),
-      ])
-      return message.id
+      return store.send(humanId, body, { mentions, artifactIds })
     },
-    async sendBot(body: string, replyToMessageId?: string) {
-      const message = messageValues(botId, body)
-      await db.insert(messages).values({ ...message, replyToMessageId })
-      return message.id
+    sendBot(body: string, replyToMessageId?: string) {
+      return store.send(botId, body, { replyToMessageId })
     },
-    async incoming(id: string) {
-      const rows = await db
-        .select({
-          body: messages.body,
-          artifactId: messageAttachments.artifactId,
-        })
-        .from(messages)
-        .leftJoin(
-          messageAttachments,
-          eq(messageAttachments.messageId, messages.id),
-        )
-        .where(
-          and(
-            eq(messages.id, id),
-            eq(messages.chatId, chatId),
-            eq(messages.authorActorId, humanId),
-          ),
-        )
-        .orderBy(sql`message_attachments.rowid`)
-      if (rows.length)
-        return {
-          body: rows[0].body,
-          mentions: await findMentions([id]),
-          artifactIds: rows.flatMap(({ artifactId }) =>
-            artifactId ? [artifactId] : [],
-          ),
-        }
+    incoming(id: string) {
+      return store.incoming(humanId, id)
     },
     async recent(limit: number) {
       const rows = await db
@@ -167,7 +96,7 @@ export function createChatMessages(
       }
       const mentioned = new Map<string, MessageMention[]>()
       if (rows.length)
-        for (const { messageId, ...mention } of await findMentions(
+        for (const { messageId, ...mention } of await store.findMentions(
           rows.map(({ message }) => message.id),
         )) {
           const group = mentioned.get(messageId) ?? []
@@ -203,7 +132,7 @@ export function createChatMessages(
         .where(eq(botRunArtifacts.botRunId, id))
       const text = answer && answer !== lastSent?.message ? answer : ''
       const reply = text
-        ? { ...messageValues(botId, text), replyToMessageId }
+        ? { ...store.messageValues(botId, text), replyToMessageId }
         : undefined
       const replyMessageId = reply?.id ?? lastSent?.id ?? null
       const finish = db
@@ -233,10 +162,7 @@ export function createChatMessages(
       else await db.batch([finish, ...attachments])
     },
     async clear() {
-      await db.batch([
-        removeChatRuns(db, chatId),
-        db.delete(messages).where(eq(messages.chatId, chatId)),
-      ])
+      await db.batch([removeChatRuns(db, chatId), store.deleteMessages()])
     },
   }
 }

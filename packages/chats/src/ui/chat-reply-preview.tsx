@@ -1,5 +1,5 @@
 import { ReplyIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 
 export function ChatReplyPreview({
   content,

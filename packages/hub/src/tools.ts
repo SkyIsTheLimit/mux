@@ -1,10 +1,10 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
-import { builtInBotTools } from "./plugins/registry.ts";
+import { internalPluginTools } from "./plugins/registry.ts";
 
 const id = z.uuid();
 const definitions = {
-  ...builtInBotTools,
+  ...internalPluginTools,
   getWorkspace: ["Get the active workspace details.", z.object({})],
   listProjects: [
     "List projects and worktrees in the active workspace.",

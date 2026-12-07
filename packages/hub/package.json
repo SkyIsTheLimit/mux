@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@mux/tasks": "workspace:*",
+    "@mux/chats": "workspace:*",
     "@mux/bot-runtime": "workspace:*",
     "@mux/protocol": "workspace:*",
     "better-auth": "^1.7.28",

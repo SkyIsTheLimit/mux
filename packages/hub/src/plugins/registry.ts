@@ -3,7 +3,7 @@ import { codingAgentsPlugin } from "./coding-agents.ts";
 import { chatManagementPlugin } from "./chat-management.ts";
 import { taskManagementPlugin } from "./task-management.ts";
 
-export const builtInBotPlugins = {
+export const internalPlugins = {
   tasks: taskManagementPlugin,
   chat: chatManagementPlugin,
   codingAgents: codingAgentsPlugin,
@@ -11,13 +11,13 @@ export const builtInBotPlugins = {
 } as const;
 
 // Keep existing tool IDs so stored bot configurations need no migration.
-export const builtInBotTools = {
-  ...builtInBotPlugins.tasks.read,
-  ...builtInBotPlugins.tasks.write,
-  ...builtInBotPlugins.chat.read,
-  ...builtInBotPlugins.chat.write,
-  ...builtInBotPlugins.codingAgents.read,
-  ...builtInBotPlugins.codingAgents.write,
-  ...builtInBotPlugins.artifacts.read,
-  ...builtInBotPlugins.artifacts.write,
+export const internalPluginTools = {
+  ...internalPlugins.tasks.read,
+  ...internalPlugins.tasks.write,
+  ...internalPlugins.chat.read,
+  ...internalPlugins.chat.write,
+  ...internalPlugins.codingAgents.read,
+  ...internalPlugins.codingAgents.write,
+  ...internalPlugins.artifacts.read,
+  ...internalPlugins.artifacts.write,
 } as const;

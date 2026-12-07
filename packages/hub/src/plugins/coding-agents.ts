@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Plugin } from "./contract.ts";
+import type { InternalPlugin } from "./contract.ts";
 
 const id = z.uuid();
 const text = z.string().trim().min(1).max(8000);
@@ -43,4 +43,4 @@ export const codingAgentsPlugin = {
       z.object({ runId: id }),
     ],
   },
-} as const satisfies Plugin;
+} as const satisfies InternalPlugin;

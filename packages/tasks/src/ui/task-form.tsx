@@ -1,14 +1,14 @@
-import { FormFieldLabel } from '@/features/shared/form-field-label'
+import { FormFieldLabel } from '@mux/ui/form-field-label'
 import type { ReactNode } from 'react'
 import { useId } from 'react'
 import { CircleAlertIcon } from 'lucide-react'
-import type { useTaskDraft } from './use-task-draft'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Field, FieldGroup } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import { Textarea } from '@/components/ui/textarea'
+import type { useTaskDraft } from './use-task-draft.ts'
+import { Alert, AlertDescription, AlertTitle } from '@mux/ui/alert'
+import { Button } from '@mux/ui/button'
+import { Field, FieldGroup } from '@mux/ui/field'
+import { Input } from '@mux/ui/input'
+import { Spinner } from '@mux/ui/spinner'
+import { Textarea } from '@mux/ui/textarea'
 
 export function TaskForm({
   draft,
