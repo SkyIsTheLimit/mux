@@ -3,7 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./process-client": "./src/process-client.ts",
+    "./storage": "./src/storage.ts"
+  },
   "dependencies": {
     "@mastra/core": "latest",
     "@mastra/libsql": "1.32.0",

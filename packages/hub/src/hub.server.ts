@@ -1,3 +1,4 @@
+import { stopBotRuntime } from '@mux/bot-runtime/process-client'
 import { once } from 'node:events'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
@@ -59,7 +60,7 @@ export async function serveHub() {
     webPort,
     async stop() {
       satellite.disconnect()
-      await Promise.all([closeServer(server), closeServer(satelliteServer)])
+      await Promise.all([closeServer(server), closeServer(satelliteServer), stopBotRuntime()])
     },
   }
 }
