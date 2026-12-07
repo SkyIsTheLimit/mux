@@ -15,7 +15,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { text } from "node:stream/consumers";
-import { connect } from "node:net";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
@@ -252,6 +251,11 @@ test(
     const portProbe = createServer().listen(0, "127.0.0.1");
     await once(portProbe, "listening");
     const port = listenPort(portProbe);
+    const hubProbe = createServer().listen(0, "127.0.0.1");
+    await once(hubProbe, "listening");
+    const hubPort = listenPort(hubProbe);
+    const hubOrigin = "http://127.0.0.1:" + hubPort;
+    await new Promise<void>((resolve) => hubProbe.close(() => resolve()));
     await new Promise<void>((resolve) => portProbe.close(() => resolve()));
     let origin = "http://127.0.0.1:" + port;
     const cert = dev ? undefined : process.env.MUX_TEST_TLS_CERT;
@@ -282,24 +286,6 @@ test(
           req.pipe(target);
         },
       ).listen(0, "127.0.0.1");
-      proxy.on("upgrade", (req, socket, head) => {
-        const target = connect(port, "127.0.0.1", () => {
-          const headers = Object.entries(req.headers).map(
-            ([name, value]) => name + ": " + value,
-          );
-          target.write(
-            "GET " +
-              req.url +
-              " HTTP/1.1\r\n" +
-              headers.join("\r\n") +
-              "\r\n\r\n",
-          );
-          target.write(head);
-          target.pipe(socket).pipe(target);
-        });
-        target.once("error", () => socket.destroy());
-        socket.once("error", () => target.destroy());
-      });
       await once(proxy, "listening");
       const address = proxy.address();
       assert.ok(address && typeof address === "object");
@@ -336,7 +322,6 @@ test(
         MUX_STATE_DIR: join(root, role + "-state"),
         MUX_ENV_FILE: envFile,
         MUX_DEV_STATE_DIR: join(root, "dev-state"),
-        MUX_DEV_PORT: String(port),
         PI_CODING_AGENT_DIR: agent,
         PI_OFFLINE: "1",
         OPENAI_API_KEY: dev ? undefined : "fixture-key",
@@ -375,13 +360,44 @@ test(
     });
 
     assert.match(await mux("hub", []), /Hub: not installed/);
-    const initial = dev
-      ? await startHub()
-      : await mux(
-          "hub",
-          ["install", "hub", "--port", String(port), "--url", origin],
-          "fixture_owner\nfixture-password\nfixture-password\n\n\n",
-        );
+    if (dev) {
+      const defaults = await mux("hub", ["install", "hub", "--no-start"]);
+      assert.ok(
+        defaults.includes(
+          "Web: http://127.0.0.1:5173\nHub: http://127.0.0.1:5174",
+        ),
+      );
+    }
+    const networkArgs = [
+      "--web-port",
+      String(port),
+      "--web-url",
+      origin,
+      "--hub-port",
+      String(hubPort),
+      "--hub-url",
+      hubOrigin,
+    ];
+    const authInput = dev
+      ? ""
+      : "fixture_owner\nfixture-password\nfixture-password\n\n\n";
+    const installed = await mux(
+      "hub",
+      ["install", "hub", "--no-start", ...networkArgs],
+      authInput,
+    );
+    assert.ok(installed.includes(`Web: ${origin}\nHub: ${hubOrigin}`));
+    assert.match(installed, /None connected \(Hub stopped\)/);
+    const changedOrigin = "http://localhost:" + hubPort;
+    const configured = await mux("hub", [
+      "hub",
+      "configure",
+      "--hub-url",
+      changedOrigin,
+    ]);
+    assert.ok(configured.includes("Hub: " + changedOrigin));
+    await mux("hub", ["hub", "configure", "--hub-url", hubOrigin]);
+    const initial = await startHub();
     assert.ok(initial.includes(origin));
     const supervisorPid = /PID (\d+)/.exec(initial)?.[1];
     assert.ok(supervisorPid);
@@ -428,9 +444,14 @@ test(
     await startHub();
     assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
     const overview = await mux("hub", []);
-    assert.match(overview, /Hub: installed \(running\)/);
-    assert.ok(overview.includes(origin));
-    assert.match(overview, /Connected Satellites: none/);
+    assert.equal(
+      overview.trim(),
+      `Web: ${origin}\nHub: ${hubOrigin}\n\nSatellites:\nNone connected.`,
+    );
+    await assert.rejects(
+      mux("hub", ["hub", "configure", "--hub-url", changedOrigin]),
+      /hub stop before changing addresses/,
+    );
     assert.equal((await fetch(origin + "/api/machine")).status, 401);
     const publicRegistration = await fetch(origin + "/api/auth/sign-up/email", {
       method: "POST",
@@ -454,9 +475,14 @@ test(
       assert.match(css.headers.get("content-type") ?? "", /^text\/css/);
       await css.arrayBuffer();
     }
-    assert.equal((await fetch(origin + "/internal/satellites")).status, 404);
     assert.equal(
       (await fetch(origin + "/api/satellite/install/install.sh")).status,
+      404,
+    );
+    assert.equal((await fetch(hubOrigin + "/internal/satellites")).status, 404);
+    assert.equal((await fetch(hubOrigin + "/api/machine")).status, 404);
+    assert.equal(
+      (await fetch(hubOrigin + "/api/satellite/install/install.sh")).status,
       401,
     );
     const setupAgain = await mux("hub", ["install", "hub"]);
@@ -579,19 +605,20 @@ test(
     const invite = await mux("hub", ["satellite", "invite"]);
     const code = /\/invite#([\w-]{43})/.exec(invite)?.[1];
     assert.ok(code);
-    assert.ok(invite.includes(origin));
+    assert.ok(invite.includes(hubOrigin));
     const invitePage = await (await fetch(origin + "/invite")).text();
     assert.match(invitePage, /Set up a Mux Satellite/);
+    assert.ok(invitePage.includes(hubOrigin));
     const bearer = { authorization: "Bearer " + code };
     const installer = await fetch(
-      origin + "/api/satellite/install/install.sh",
+      hubOrigin + "/api/satellite/install/install.sh",
       { headers: bearer },
     );
     const script = await installer.text();
     assert.match(script, /Continue|confirmation|start the Satellite/);
     assert.match(script, /index\.ts" install satellite/);
     const archive = await fetch(
-      origin + "/api/satellite/install/source.tar.gz",
+      hubOrigin + "/api/satellite/install/source.tar.gz",
       { headers: bearer },
     );
     assert.equal(archive.status, 200);
@@ -618,7 +645,7 @@ test(
           "install",
           "satellite",
           "--hub",
-          origin,
+          hubOrigin,
           "--code",
           code,
           "--name",
@@ -633,12 +660,12 @@ test(
     );
     assert.match(
       await mux("hub", []),
-      /Connected Satellites:\s+- Fixture Satellite/,
+      /Satellites:\s+Fixture Satellite: Connected/,
     );
     await assertRestarted("satellite");
     await until(async () => {
       const overview = await mux("hub", []);
-      return /Connected Satellites:\s+- Fixture Satellite/.test(overview);
+      return /Satellites:\s+Fixture Satellite: Connected/.test(overview);
     }, "The same Satellite did not reconnect after restart.");
     assert.equal(
       (await fetch(origin + "/api/machine", { headers: auth })).status,
@@ -647,7 +674,7 @@ test(
 
     assert.equal(
       (
-        await fetch(origin + "/api/satellite/install/install.sh", {
+        await fetch(hubOrigin + "/api/satellite/install/install.sh", {
           headers: bearer,
         })
       ).status,
@@ -691,7 +718,28 @@ test(
       (await catalog.json()).workers.map((worker: { id: string }) => worker.id),
       [workerId],
     );
+    await assert.rejects(
+      mux("satellite", ["satellite", "set-hub", origin]),
+      /stop before changing/,
+    );
     await mux("satellite", ["satellite", "stop"]);
+    const pairingPath = join(satelliteState, "pairing.json");
+    const originalPairing = JSON.parse(await readFile(pairingPath, "utf8"));
+    await mux("satellite", ["satellite", "set-hub", origin]);
+    assert.equal(
+      JSON.parse(await readFile(pairingPath, "utf8")).origin,
+      origin,
+    );
+    await assert.rejects(
+      mux("satellite", ["install", "satellite", "--hub", hubOrigin]),
+      /satellite set-hub/,
+    );
+    await mux("satellite", ["satellite", "set-hub", hubOrigin]);
+    assert.deepEqual(
+      JSON.parse(await readFile(pairingPath, "utf8")),
+      originalPairing,
+    );
+
     await until(
       async () => !(await workspace()).online,
       "The Hub still sees a stopped Satellite as online.",
@@ -849,20 +897,14 @@ test(
     const rawSession = await until(async () => {
       const response = await fetch(rawSessionUrl + "0", { headers: auth });
       assert.equal(response.status, 200);
-      return (await response.json()) as {
-        text: string;
-        next: number | null;
-      } | null;
+      return (await response.json()) as { text: string; next: number | null } | null;
     }, "The Hub did not proxy the full Satellite session.");
     let rawText = rawSession.text;
     let next = rawSession.next;
     while (next !== null) {
       const response = await fetch(rawSessionUrl + next, { headers: auth });
       assert.equal(response.status, 200);
-      const page = (await response.json()) as {
-        text: string;
-        next: number | null;
-      };
+      const page = (await response.json()) as { text: string; next: number | null };
       rawText += page.text;
       next = page.next;
     }
@@ -918,10 +960,7 @@ test(
       return run.parse(await response.json()).status === "stopped";
     }, "The Satellite did not report Stop.");
     await mux("satellite", ["satellite", "stop"]);
-    await until(
-      async () => !(await workspace()).online,
-      "The Satellite did not go offline.",
-    );
+    await until(async () => !(await workspace()).online, "The Satellite did not go offline.");
     const unavailable = await fetch(rawSessionUrl + "0", { headers: auth });
     assert.equal(unavailable.status, 503);
     assert.match(await unavailable.text(), /Satellite is offline/);

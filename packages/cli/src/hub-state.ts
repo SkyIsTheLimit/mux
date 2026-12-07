@@ -22,3 +22,10 @@ export async function makeSatelliteInvite() {
   )) as typeof import("../../hub/src/satellite-pairing.server.ts");
   return createInvite();
 }
+
+export async function hubNetworkStore() {
+  const source = new URL("../../hub/src/hub-network.ts", import.meta.url);
+  return import(source.href) as Promise<
+    typeof import("../../hub/src/hub-network.ts")
+  >;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getRouteApi } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -8,19 +9,17 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
+import { satelliteInviteCommand } from './satellite-invite-command'
+
+const inviteRoute = getRouteApi('/invite')
 
 export function SatelliteInvite() {
+  const origin = inviteRoute.useLoaderData()
   const [command, setCommand] = useState('')
   const [copied, setCopied] = useState(false)
   useEffect(() => {
-    const code = window.location.hash.slice(1)
-    const origin = window.location.origin
-    if (/^[\w-]{43}$/.test(code)) {
-      setCommand(
-        `curl -fsS -H 'Authorization: Bearer ${code}' '${origin}/api/satellite/install/install.sh' | bash -s -- '${origin}' '${code}'`,
-      )
-    }
-  }, [])
+    setCommand(satelliteInviteCommand(window.location.hash.slice(1), origin))
+  }, [origin])
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <Card className="w-full max-w-xl">
@@ -61,7 +60,9 @@ export function SatelliteInvite() {
             </>
           ) : (
             <p className="text-sm">
-              Open the complete invite link printed by mux satellite invite.
+              {origin
+                ? 'Open the complete invite link printed by mux satellite invite.'
+                : 'Start Mux through the CLI to load its saved Hub address.'}
             </p>
           )}
         </CardContent>
