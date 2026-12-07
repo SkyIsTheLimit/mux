@@ -13,9 +13,16 @@ import { Workspace } from './workspace'
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getRouteApi: () => ({
-    useLoaderData: () => ({ status: 200, workspaceKey: 'workspace-a' }),
+    useLoaderData: () => ({
+      status: 200,
+      workspaceKey: 'workspace-a',
+      snapshot,
+    }),
   }),
 }))
+
+const selectWorkspace = vi.hoisted(() => vi.fn())
+vi.mock('./workspace-actions', () => ({ selectWorkspace }))
 
 const snapshot: Machine = {
   name: 'Mux',
@@ -75,6 +82,276 @@ beforeEach(() => {
 afterEach(() => {
   window.localStorage.clear()
   vi.unstubAllGlobals()
+})
+
+it('opens and closes the mobile menu from the chat header', async () => {
+  openWorkspace()
+
+  const trigger = await screen.findByRole('button', { name: 'Open menu' })
+  expect(trigger.closest('[data-chat-edge="top"]')).not.toBeNull()
+  fireEvent.click(trigger)
+
+  const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+  expect(drawer.getAttribute('data-swipe-direction')).toBe('left')
+  const bots = within(within(drawer).getByRole('region', { name: 'Bots' }))
+  const addBotRow = bots.getByRole('button', { name: 'Add bot' }).closest('li')!
+  expect(
+    addBotRow.parentElement?.querySelectorAll('li[aria-hidden="true"]'),
+  ).toHaveLength(2)
+  expect(addBotRow.nextElementSibling?.getAttribute('aria-hidden')).toBe('true')
+  fireEvent.click(within(drawer).getByRole('button', { name: 'Close menu' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull(),
+  )
+})
+
+it('shows the workspace bot avatars and marks the active chat in the drawer', async () => {
+  const mux = { id: crypto.randomUUID(), name: 'Mux', presetKey: 'mux' }
+  const other = { id: crypto.randomUUID(), name: 'Notebook', presetKey: null }
+  const muxChat = crypto.randomUUID()
+  const otherChat = crypto.randomUUID()
+  const initialConnection = {
+    ...snapshot,
+    bots: [mux, other],
+    chats: [
+      { id: muxChat, title: null, botId: mux.id },
+      { id: otherChat, title: null, botId: other.id },
+    ],
+    chat: { ...snapshot.chat!, id: muxChat },
+  }
+  render(
+    <Workspace
+      workspaceKey="workspace-a"
+      initialConnection={initialConnection}
+      workspaces={[{ id: 'workspace-a', name: 'Personal' }]}
+    />,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
+  const drawer = within(await screen.findByRole('dialog', { name: 'Menu' }))
+  const bots = within(drawer.getByRole('region', { name: 'Bots' }))
+  const muxAvatar = bots.getByRole('button', { name: 'Mux' })
+  const addBot = bots.getByRole<HTMLButtonElement>('button', {
+    name: 'Add bot',
+  })
+  const botDivider = muxAvatar.closest('li')?.nextElementSibling
+  expect(
+    botDivider?.querySelector(
+      '[data-slot="separator"][aria-orientation="vertical"]',
+    ),
+  ).not.toBeNull()
+  expect(botDivider?.nextElementSibling).toBe(addBot.closest('li'))
+  expect(addBot.disabled).toBe(false)
+  expect(muxAvatar.getAttribute('aria-current')).toBe('true')
+  expect(
+    bots.getByRole('link', { name: 'Notebook' }).getAttribute('href'),
+  ).toBe(`/?chat=${otherChat}`)
+  expect(bots.queryByText('Mux')).toBeNull()
+  const [botsDivider, chatsDivider] = drawer.getAllByRole('separator')
+  expect(botsDivider.nextElementSibling).toBe(
+    drawer.getByRole('region', { name: 'Bots' }),
+  )
+  expect(chatsDivider.nextElementSibling).toBe(
+    drawer.getByRole('region', { name: 'Chats' }),
+  )
+  fireEvent.click(muxAvatar)
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull(),
+  )
+})
+
+it('creates a bot from the drawer and links to its new conversation', async () => {
+  const bot = { id: crypto.randomUUID(), name: 'New bot', presetKey: null }
+  const chatId = crypto.randomUUID()
+  let created = false
+  const fetchMachine = vi.fn(async (url: string, request: RequestInit) => {
+    if (url === '/api/machine/bots' && request.method === 'POST') {
+      created = true
+      return Response.json(bot, { status: 201 })
+    }
+    return Response.json({
+      ...snapshot,
+      bots: created ? [bot] : [],
+      chats: created ? [{ id: chatId, title: null, botId: bot.id }] : [],
+    })
+  })
+  vi.stubGlobal('fetch', fetchMachine)
+  openWorkspace()
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
+  const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+  await waitFor(() => expect(document.activeElement).toBe(drawer))
+  fireEvent.click(within(drawer).getByRole('button', { name: 'Add bot' }))
+  const bots = within(within(drawer).getByRole('region', { name: 'Bots' }))
+  const avatar = await bots.findByRole('link', { name: bot.name })
+  expect(avatar.getAttribute('href')).toBe(`/?chat=${chatId}`)
+  expect(
+    fetchMachine.mock.calls.filter(
+      ([url, request]) =>
+        url === '/api/machine/bots' && request.method === 'POST',
+    ),
+  ).toHaveLength(1)
+})
+
+it('lists the workspace chats and returns to the current conversation', async () => {
+  const id = crypto.randomUUID()
+  const initialConnection = {
+    ...snapshot,
+    chats: [
+      { id, title: 'Workspace Chat' },
+      { id: crypto.randomUUID(), title: null },
+    ],
+    chat: { ...snapshot.chat!, id },
+  }
+  render(
+    <Workspace
+      workspaceKey="workspace-a"
+      initialConnection={initialConnection}
+    />,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
+  const drawer = within(await screen.findByRole('dialog', { name: 'Menu' }))
+  const chats = within(drawer.getByRole('region', { name: 'Chats' }))
+  const current = chats.getByRole('button', { name: 'Workspace Chat' })
+  expect(current.getAttribute('aria-current')).toBe('true')
+  expect(chats.getByText('Untitled chat')).toBeTruthy()
+  fireEvent.click(current)
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull(),
+  )
+})
+
+it.each([
+  [true, 'Mux and Scout are typing'],
+  [false, null],
+])(
+  'shows named typing indicators only in chats without a bot avatar (%s)',
+  async (shared, expected) => {
+    const id = crypto.randomUUID()
+    const mux = { id: crypto.randomUUID(), name: 'Mux', isDefault: true }
+    const scout = { id: crypto.randomUUID(), name: 'Scout', isDefault: false }
+    const idle = { id: crypto.randomUUID(), name: 'Idle bot', isDefault: false }
+    const initialConnection = {
+      ...snapshot,
+      bots: [{ ...mux, presetKey: 'mux' }],
+      chats: [
+        {
+          id,
+          title: shared ? 'Workspace Chat' : null,
+          botId: shared ? null : mux.id,
+        },
+      ],
+      chat: {
+        ...snapshot.chat!,
+        id,
+        pending: true,
+        typingBotIds: [mux.id, scout.id],
+        responders: { bots: [mux, scout, idle] },
+      },
+    }
+    render(
+      <Workspace
+        workspaceKey="workspace-a"
+        initialConnection={initialConnection}
+      />,
+    )
+
+    const log = screen.getByRole('log')
+    if (expected) {
+      expect(within(log).getByRole('status').textContent).toBe(expected)
+      expect(within(log).queryByText(/Idle bot/)).toBeNull()
+    } else {
+      expect(within(log).queryByRole('status')).toBeNull()
+    }
+  },
+)
+
+it('links one-on-one chats by ID and keeps the workspace chat selected by its ID', async () => {
+  const workspaceChatId = crypto.randomUUID()
+  const muxChatId = crypto.randomUUID()
+  const customChatId = crypto.randomUUID()
+  const mux = { id: crypto.randomUUID(), name: 'Mux', presetKey: 'mux' }
+  const custom = { id: crypto.randomUUID(), name: 'Notebook', presetKey: null }
+  render(
+    <Workspace
+      workspaceKey="workspace-a"
+      initialConnection={{
+        ...snapshot,
+        workspaceChatId,
+        bots: [mux, custom],
+        chats: [
+          { id: workspaceChatId, title: 'Workspace Chat' },
+          { id: muxChatId, title: null, botId: mux.id },
+          { id: customChatId, title: null, botId: custom.id },
+        ],
+        chat: { ...snapshot.chat!, id: workspaceChatId },
+      }}
+    />,
+  )
+  expect(screen.getByRole('heading', { name: 'Workspace Chat' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Mux instructions' })).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
+  const chats = within(screen.getByRole('region', { name: 'Chats' }))
+  expect(
+    chats
+      .getByRole('button', { name: 'Workspace Chat' })
+      .getAttribute('aria-current'),
+  ).toBe('true')
+  expect(chats.getByRole('link', { name: 'Mux' }).getAttribute('href')).toBe(
+    `/?chat=${muxChatId}`,
+  )
+  expect(
+    chats.getByRole('link', { name: 'Notebook' }).getAttribute('href'),
+  ).toBe(`/?chat=${customChatId}`)
+})
+
+it('shows Untitled for a non-bot chat without a title', () => {
+  const id = crypto.randomUUID()
+  render(
+    <Workspace
+      workspaceKey="workspace-a"
+      initialConnection={{
+        ...snapshot,
+        chats: [{ id, title: null, botId: null }],
+        chat: { ...snapshot.chat!, id },
+      }}
+    />,
+  )
+  expect(screen.getByRole('heading', { name: 'Untitled' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Mux instructions' })).toBeNull()
+})
+
+it('filters workspaces in the mobile drawer and switches to the selected workspace', async () => {
+  selectWorkspace.mockRejectedValueOnce(new Error('Unavailable'))
+  render(
+    <Workspace
+      workspaceKey="workspace-a"
+      initialConnection={snapshot}
+      workspaces={[
+        { id: 'workspace-a', name: 'Personal' },
+        { id: 'workspace-b', name: 'Studio' },
+      ]}
+    />,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Open menu' }))
+
+  const drawer = screen.getByRole('dialog', { name: 'Menu' })
+  await waitFor(() => expect(document.activeElement).toBe(drawer))
+  const picker = screen.getByRole<HTMLInputElement>('combobox', {
+    name: 'Workspace',
+  })
+  expect(picker.value).toBe('Personal')
+  act(() => picker.focus())
+  fireEvent.keyDown(picker, { key: 'ArrowDown' })
+  await screen.findByRole('option', { name: 'Studio' })
+  fireEvent.change(picker, { target: { value: 'Stu' } })
+  const studio = await screen.findByRole('option', { name: 'Studio' })
+  expect(screen.queryByRole('option', { name: 'Personal' })).toBeNull()
+  fireEvent.click(studio)
+  expect(selectWorkspace).toHaveBeenCalledExactlyOnceWith({
+    data: { action: 'switch', id: 'workspace-b' },
+  })
+  expect(await screen.findByText('Could not open that workspace.')).toBeTruthy()
+  expect(picker.disabled).toBe(false)
 })
 
 it.each([

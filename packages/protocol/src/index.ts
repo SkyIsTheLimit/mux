@@ -213,9 +213,11 @@ export const chatMessage = z.object({
   attachments: z.array(artifact).default([]),
 });
 export const orchestratorChat = z.object({
+  id: z.uuid().optional(),
   messages: z.array(chatMessage),
   tasks: z.array(task),
   pending: z.boolean(),
+  typingBotIds: z.array(z.uuid()).optional(),
   responders: z
     .object({
       bots: z.array(
@@ -262,6 +264,23 @@ export const projectOption = z.object({
     .optional(),
 });
 
+export const workspaceBot = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  presetKey: z.string().nullable(),
+});
+export type WorkspaceBot = z.infer<typeof workspaceBot>;
+
+export const workspaceChatSummary = z.object({
+  id: z.uuid(),
+  title: z.string().nullable(),
+  botId: z.uuid().nullable().optional(),
+});
+export type WorkspaceChatSummary = z.infer<typeof workspaceChatSummary>;
+export const workspaceChatSelection = z.object({
+  chat: z.uuid().optional().catch(undefined),
+});
+
 export const machine = z.object({
   name: z.string(),
   project: z.string(),
@@ -273,6 +292,9 @@ export const machine = z.object({
   busy: z.boolean().optional(),
   projectId: z.uuid().optional(),
   projects: z.array(projectOption).optional(),
+  bots: z.array(workspaceBot).optional(),
+  chats: z.array(workspaceChatSummary).optional(),
+  workspaceChatId: z.uuid().optional(),
   chat: orchestratorChat.optional(),
 });
 export const gitCheckout = z.object({

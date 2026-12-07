@@ -5,6 +5,7 @@ import { botDirectory } from "./bot-files.ts";
 
 const muxSkills = ["manage-tasks", "delegate-coding-work", "report-coding-run"];
 const builtinId = (name: string) => `builtin:mux/${name}`;
+export const builtInBotSkillIds = muxSkills.map(builtinId);
 
 type SkillSource = "builtin" | "shared" | "bot";
 type Skill = {
@@ -73,10 +74,10 @@ async function readUserSkills(root: string, source: "shared" | "bot") {
   return skills.filter((skill) => skill !== undefined);
 }
 
-async function discoverSkills(botId: string, presetKey: string | null) {
+async function discoverSkills(botId: string) {
   const [builtin, shared, privateSkills] = await Promise.all([
     Promise.all(
-      (presetKey === "mux" ? muxSkills : []).map((name) =>
+      muxSkills.map((name) =>
         readSkill(
           new URL(`../built-in-skills/mux/${name}/SKILL.md`, import.meta.url),
           builtinId(name),
@@ -93,10 +94,9 @@ async function discoverSkills(botId: string, presetKey: string | null) {
 
 export async function listBotSkills(
   botId: string,
-  presetKey: string | null,
   skillIds: readonly string[],
 ) {
-  return (await discoverSkills(botId, presetKey)).map(
+  return (await discoverSkills(botId)).map(
     ({ id, name, description, source }) => ({
       id,
       name,
@@ -109,10 +109,9 @@ export async function listBotSkills(
 
 export async function loadBotSkills(
   botId: string,
-  presetKey: string | null,
   skillIds: readonly string[],
 ) {
-  const enabled = (await discoverSkills(botId, presetKey)).filter(
+  const enabled = (await discoverSkills(botId)).filter(
     ({ id, source }) => source === "builtin" || skillIds.includes(id),
   );
   const byId = new Map(enabled.map((skill) => [skill.id, skill.instructions]));

@@ -5,6 +5,7 @@ const endpoint = '/api/machine/'
 export function useWorkspaceRequest() {
   const data = getRouteApi('/').useLoaderData()
   const workspace = data.status === 200 ? data.workspaceKey : 'local'
+  const chatId = data.status === 200 ? data.snapshot.chat.id : undefined
   return async function request(
     path = '',
     body?: object,
@@ -16,6 +17,7 @@ export function useWorkspaceRequest() {
       signal,
       headers: {
         'X-Mux-Workspace': workspace,
+        ...(chatId && { 'X-Mux-Chat': chatId }),
         ...(body && { 'Content-Type': 'application/json' }),
       },
       body: body ? JSON.stringify(body) : undefined,

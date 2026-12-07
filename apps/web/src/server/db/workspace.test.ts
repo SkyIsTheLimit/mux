@@ -15,6 +15,7 @@ import { connectDatabase, getHubDatabase } from './local.server.ts'
 import {
   artifacts,
   botRuns,
+  chats,
   machines,
   messageAttachments,
   projectTasks,
@@ -420,6 +421,55 @@ test('SQLite fixture keeps offline builds, activity, artifacts and chat scoped t
     assert.equal(calls, 2)
     assert.equal(await service.remove(target.id), 'deleted')
     assert.equal((await service.artifacts())[0].projectTaskId, null)
+    const muxChat = (await service.snapshot()).chats.find(
+      ({ botId }) => botId === first.botId,
+    )
+    assert.ok(muxChat)
+    await db
+      .update(chats)
+      .set({ title: 'Workspace Chat' })
+      .where(eq(chats.id, muxChat.id))
+    const individual = await readWorkspace(
+      db,
+      first.workspaceId,
+      owner.ownerActorId,
+      muxChat.id,
+    )
+    assert.ok(individual)
+    assert.equal(
+      (await readWorkspace(db, first.workspaceId, owner.ownerActorId))?.chatId,
+      first.chatId,
+    )
+    let individualCompletions = 0
+    const individualService = await createWorkspaceService(
+      db,
+      individual,
+      async (turn) => {
+        if (turn.prompt?.startsWith('A coding run completed.'))
+          individualCompletions++
+        return { message: 'Individual reply' }
+      },
+    )
+    t.after(() => individualService.dispose())
+    await individualService.submit('A private message')
+    for (
+      let i = 0;
+      i < 20 && (await individualService.snapshot()).chat.pending;
+      i++
+    )
+      await setTimeout(10)
+    assert.deepEqual(
+      (await individualService.snapshot()).chat.messages.map(
+        ({ content }) => content,
+      ),
+      ['A private message', 'Individual reply'],
+    )
+    assert.ok(
+      !(await service.snapshot()).chat.messages.some(
+        ({ content }) => content === 'A private message',
+      ),
+    )
+
     const verifiedTask = await service.createTask({
       title: 'Finalize docs',
       description: 'Update and verify the README',
@@ -435,6 +485,8 @@ test('SQLite fixture keeps offline builds, activity, artifacts and chat scoped t
     for (let i = 0; i < 20 && (await service.snapshot()).chat.pending; i++)
       await setTimeout(10)
     assert.equal(completionCalls, 2)
+    assert.equal(individualCompletions, 0)
+    assert.equal((await individualService.snapshot()).chat.messages.length, 2)
     assert.equal(await service.taskStatus(verifiedTask), 'completed')
     assert.equal(
       (await service.snapshot()).chat.messages.at(-1)?.content,

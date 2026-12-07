@@ -5,7 +5,7 @@ import type { WorkspaceApi } from './context.ts'
 
 export const botProfileRoutes = new Hono<WorkspaceApi>()
   .get('/bot/profile', async (c) => {
-    const profile = await c.env.service.botProfile()
+    const profile = await c.env.service.botProfile(c.req.query('botId'))
     return profile ? c.json(profile, 200, noCache) : c.notFound()
   })
   .patch('/bot/profile', bodyLimit({ maxSize: 4096 }), async (c) => {
@@ -29,7 +29,12 @@ export const botProfileRoutes = new Hono<WorkspaceApi>()
         },
         400,
       )
-    if (!(await c.env.service.saveBotProfile({ name, title })))
+    if (
+      !(await c.env.service.saveBotProfile(
+        { name, title },
+        c.req.query('botId'),
+      ))
+    )
       return c.notFound()
     return c.json({ name, title }, 200, noCache)
   })

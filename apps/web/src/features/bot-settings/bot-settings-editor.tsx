@@ -7,27 +7,35 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 import { BotSkillsPanel } from './bot-skills-panel'
+import { botSettingsPath } from './bot-settings-path'
 
 type Profile = { name: string; title: string }
 
 export function BotSettingsEditor({
   workspaceKey,
+  botId,
   onClose,
 }: {
   workspaceKey: string
+  botId?: string
   onClose: () => void
 }) {
   const request = useWorkspaceRequest()
   const client = useQueryClient()
   const id = useId()
-  const profileKey = ['bot-profile', workspaceKey] as const
-  const instructionsKey = ['bot-instructions', workspaceKey] as const
+  const profileKey = ['bot-profile', workspaceKey, botId] as const
+  const instructionsKey = ['bot-instructions', workspaceKey, botId] as const
   const [profileDraft, setProfileDraft] = useState<Partial<Profile>>({})
   const [instructionsDraft, setInstructionsDraft] = useState<string>()
   const profile = useQuery({
     queryKey: profileKey,
     queryFn: async ({ signal }): Promise<Profile> => {
-      const data = await request('bot/profile', undefined, 'GET', signal)
+      const data = await request(
+        botSettingsPath('profile', botId),
+        undefined,
+        'GET',
+        signal,
+      )
       if (typeof data?.name !== 'string' || typeof data?.title !== 'string')
         throw new Error('The Hub did not return a bot profile.')
       return data
@@ -37,7 +45,12 @@ export function BotSettingsEditor({
   const instructions = useQuery({
     queryKey: instructionsKey,
     queryFn: async ({ signal }): Promise<string> => {
-      const data = await request('bot/instructions', undefined, 'GET', signal)
+      const data = await request(
+        botSettingsPath('instructions', botId),
+        undefined,
+        'GET',
+        signal,
+      )
       if (typeof data?.text !== 'string')
         throw new Error('The Hub did not return bot instructions.')
       return data.text
@@ -51,7 +64,7 @@ export function BotSettingsEditor({
     }) => {
       if (changes.profile) {
         const updated: Profile = await request(
-          'bot/profile',
+          botSettingsPath('profile', botId),
           changes.profile,
           'PATCH',
         )
@@ -61,7 +74,7 @@ export function BotSettingsEditor({
       }
       if (changes.instructions !== undefined) {
         await request(
-          'bot/instructions',
+          botSettingsPath('instructions', botId),
           { text: changes.instructions },
           'PATCH',
         )
@@ -177,7 +190,7 @@ export function BotSettingsEditor({
           />
         </TabsContent>
         <TabsContent value="skills" className="min-h-0 overflow-y-auto">
-          <BotSkillsPanel workspaceKey={workspaceKey} />
+          <BotSkillsPanel workspaceKey={workspaceKey} botId={botId} />
         </TabsContent>
       </Tabs>
       {(error || tooLong || instructions.isError) && (

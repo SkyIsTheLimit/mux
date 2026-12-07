@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { BotSkillSnapshot } from "./bot-skills.ts";
 import type { Agent, AgentMessageInput } from "@mastra/core/agent";
 import { muxInstructions } from "./bot-files.ts";
-export { listBotSkills, loadBotSkills } from "./bot-skills.ts";
+export { builtInBotSkillIds, listBotSkills, loadBotSkills } from "./bot-skills.ts";
 export { readBotInstructions, saveBotInstructions } from "./bot-files.ts";
 import { createBotToolset, createWebSearchTool } from "./tools.ts";
 import type { BotToolActions } from "./tools.ts";

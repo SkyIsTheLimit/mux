@@ -34,13 +34,13 @@ async function writeInstructions(botId: string, text: string, seed = false) {
   }
 }
 
-export async function readBotInstructions(botId: string) {
+export async function readBotInstructions(botId: string, initial = muxInstructions) {
   const filename = join(botDirectory(botId), "INSTRUCTIONS.md");
   try {
     return await readFile(filename, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    await writeInstructions(botId, muxInstructions, true);
+    await writeInstructions(botId, initial, true);
     return readFile(filename, "utf8");
   }
 }

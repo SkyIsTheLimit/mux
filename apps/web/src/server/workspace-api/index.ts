@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { GatewayRejected } from '../gateway.server.ts'
 import { botResponderRoutes } from './bot-responder-routes.ts'
+import { createBotRoute } from './create-bot-route.ts'
 import { botProfileRoutes } from './bot-profile-routes.ts'
 import { botSkillsRoutes } from './bot-skills-routes.ts'
 import { botInstructionsRoutes } from './bot-instructions-routes.ts'
@@ -38,6 +39,7 @@ export const workspaceApi = new Hono<WorkspaceApi>({ strict: false })
   .route('/', chatRoutes)
   .route('/', customWorkerRoutes)
   .route('/', botResponderRoutes)
+  .route('/', createBotRoute)
   .route('/', botInstructionsRoutes)
   .route('/', botSkillsRoutes)
   .route('/', botProfileRoutes)

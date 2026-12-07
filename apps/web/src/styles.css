@@ -51,6 +51,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-label: color-mix(in oklab, var(--muted-foreground) 50%, transparent);
+  --font-weight-label: var(--font-weight-normal);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);

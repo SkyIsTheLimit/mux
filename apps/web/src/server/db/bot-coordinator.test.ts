@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
+import { machine } from '@mux/protocol'
 import type { MessageMention } from '@mux/protocol'
 import { chooseBotResponder } from '../bot-coordinator.server.ts'
 import { centralDispatch } from '../central-dispatch.server.ts'
@@ -135,6 +136,31 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     responders.bots.map(({ id }) => id),
     [botId, otherBot],
   )
+  const initialSnapshot = await service.snapshot()
+  assert.equal(initialSnapshot.chat.id, chatId)
+  assert.equal(initialSnapshot.workspaceChatId, chatId)
+  assert.ok(
+    initialSnapshot.chats.some(
+      (item) =>
+        item.id === chatId &&
+        item.title === 'Workspace Chat' &&
+        item.botId === null,
+    ),
+  )
+  assert.ok(
+    initialSnapshot.chats.some(
+      (item) =>
+        item.id !== chatId && item.title === null && item.botId === botId,
+    ),
+  )
+  assert.equal(initialSnapshot.chats.length, 2)
+  assert.deepEqual(
+    initialSnapshot.bots.map(({ id, presetKey }) => [id, presetKey]),
+    [
+      [botId, 'mux'],
+      [otherBot, null],
+    ],
+  )
   assert.equal(
     (await request('chat/responders', 'PATCH', { botActorId: outside.botId }))
       .status,
@@ -165,6 +191,7 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     (await service.snapshot()).chat.needsResponderMessageId,
     unanswered,
   )
+  assert.deepEqual((await service.snapshot()).chat.typingBotIds, [])
   assert.equal((await db.select().from(botRuns)).length, 0)
   assert.equal(
     (
@@ -234,6 +261,11 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
   )
   assert.equal((await db.select().from(messages)).length, count)
   const explicit = await send(body, mentions)
+  const wireSnapshot = machine.parse(await (await request('')).json())
+  assert.deepEqual(
+    new Set(wireSnapshot.chat?.typingBotIds),
+    new Set([botId, otherBot]),
+  )
   const currentRuns = await db.select().from(botRuns)
   const explicitRuns = currentRuns.filter(
     (run) => run.triggerMessageId === explicit,
@@ -257,11 +289,20 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     persisted.map(({ messageId, ...value }) => value),
     mentions,
   )
-  for (const release of releases) release()
+  releases.shift()?.()
+  for (
+    let i = 0;
+    (await service.snapshot()).chat.typingBotIds.length === 2 && i < 20;
+    i += 1
+  )
+    await setTimeout(5)
+  assert.equal((await service.snapshot()).chat.typingBotIds.length, 1)
+  releases.shift()?.()
   for (let i = 0; (await service.snapshot()).chat.pending && i < 20; i += 1)
     await setTimeout(5)
   const snapshot = await service.snapshot()
   assert.equal(snapshot.chat.pending, false)
+  assert.deepEqual(snapshot.chat.typingBotIds, [])
   const replies = snapshot.chat.messages.filter(
     ({ role, replyToMessageId }) =>
       role === 'assistant' && replyToMessageId === explicit,

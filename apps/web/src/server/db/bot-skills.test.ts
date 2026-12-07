@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { builtInBotSkillIds } from '@mux/bot-runtime'
 import { setupHub } from '../hub-config.server.ts'
 import { createWorkspaceService } from '../orchestrator.server.ts'
 import { workspaceApi } from '../workspace-api/index.ts'
@@ -74,9 +75,9 @@ test('skill selections create new configuration revisions through the Workspace 
   assert.deepEqual(
     revisions.map(({ version, skillIds }) => [version, skillIds]),
     [
-      [1, []],
-      [2, ['shared:review']],
-      [3, []],
+      [1, [...builtInBotSkillIds]],
+      [2, [...builtInBotSkillIds, 'shared:review']],
+      [3, [...builtInBotSkillIds]],
     ],
   )
 })

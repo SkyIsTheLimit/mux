@@ -8,12 +8,20 @@ import {
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { hubs, machines } from './hub.ts'
 import { gitWorktrees } from './git.ts'
+import { chats } from './chats.ts'
+import { bots } from './bots.ts'
 
 export const workspaces = sqliteTable('workspaces', {
   id: text().primaryKey(),
   name: text().notNull(),
   description: text().notNull(),
   selectedWorktreeId: text().references((): AnySQLiteColumn => gitWorktrees.id),
+  workspaceChatId: text('workspace_chat_id').references(
+    (): AnySQLiteColumn => chats.id,
+  ),
+  muxBotActorId: text('mux_bot_actor_id').references(
+    (): AnySQLiteColumn => bots.actorId,
+  ),
   hubId: integer('hub_id')
     .notNull()
     .references(() => hubs.id),

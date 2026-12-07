@@ -92,6 +92,30 @@ test('Hub upgrade preserves run history, artifact links, and message attachments
         return row && Object.values(row)[0]
       }
       assert.deepEqual(upgraded.prepare('PRAGMA foreign_key_check').all(), [])
+      assert.equal(
+        value("SELECT workspace_chat_id FROM workspaces WHERE id = 'w'"),
+        'chat',
+      )
+      assert.equal(
+        value("SELECT mux_bot_actor_id FROM workspaces WHERE id = 'w'"),
+        'bot',
+      )
+      assert.equal(
+        value("SELECT count(*) FROM chats WHERE workspaceId = 'w'"),
+        2,
+      )
+      assert.equal(
+        value("SELECT title FROM chats WHERE id = 'chat'"),
+        'Workspace Chat',
+      )
+      assert.equal(
+        upgraded
+          .prepare(
+            "SELECT `notnull` AS required FROM pragma_table_info('chats') WHERE name = 'title'",
+          )
+          .get()?.required,
+        0,
+      )
       const codingEvents = upgraded.prepare(
         "SELECT coding_run_id, sequence, kind, payload, occurred_at FROM coding_run_events WHERE coding_run_id = 'coding' ORDER BY sequence",
       )

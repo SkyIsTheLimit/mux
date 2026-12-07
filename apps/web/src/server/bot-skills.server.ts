@@ -12,11 +12,7 @@ export function createBotSkills(
   async function read() {
     const bot = await readBotConfiguration(db, workspaceId, botId)
     if (!bot) throw new GatewayRejected('Bot configuration not found.', 404)
-    const skills = await listBotSkills(
-      botId,
-      bot.presetKey,
-      bot.configuration.skillIds,
-    )
+    const skills = await listBotSkills(botId, bot.configuration.skillIds)
     return { skills, configuration: bot.configuration }
   }
 

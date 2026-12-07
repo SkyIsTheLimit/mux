@@ -208,13 +208,16 @@ function createBotChatRuntime(
 
   async function start(input: BotInput, project?: RegisteredProject) {
     const id = crypto.randomUUID()
-    const instructions = decideOverride ? '' : await readBotInstructions(botId)
     const configuration = await startBotRun(db, workspaceId, botId, id, input)
-    const skills = await loadBotSkills(
-      botId,
-      configuration.presetKey,
-      configuration.skillIds,
-    ).catch(async (cause: unknown) => {
+    const [instructions, skills] = await Promise.all([
+      decideOverride
+        ? ''
+        : readBotInstructions(
+            botId,
+            configuration.presetKey === 'mux' ? undefined : '',
+          ),
+      loadBotSkills(botId, configuration.skillIds),
+    ]).catch(async (cause: unknown) => {
       await history.failRun(id)
       throw cause
     })
@@ -278,6 +281,7 @@ function createBotChatRuntime(
       error = ''
     },
     pending: () => Boolean(active),
+    typing: () => active?.kind === 'chat_message',
     error: () => error,
   }
 }
@@ -326,16 +330,21 @@ export async function createWorkspaceChat(
     (botId, event) => serial(() => runtimeFor(botId).deliverEvent(event)),
   )
   const offChat = coordinator.subscribe()
-  const offCompletions = coordinator.subscribeToCompletions()
+  const offCompletions =
+    chatId === (identity.workspaceChatId ?? chatId)
+      ? coordinator.subscribeToCompletions()
+      : undefined
 
   return {
     recent: history.recent,
     dispose: () => {
       offChat()
-      offCompletions()
+      offCompletions?.()
       runtimes.forEach((runtime) => runtime.abort())
     },
     pending: () => [...runtimes.values()].some((runtime) => runtime.pending()),
+    typingBotIds: () =>
+      [...runtimes].filter(([, runtime]) => runtime.typing()).map(([id]) => id),
     error: () =>
       [...runtimes.values()].find((runtime) => runtime.error())?.error() ?? '',
     responders: coordinator.responders,

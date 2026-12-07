@@ -16,12 +16,14 @@ import { BotSettingsEditor } from './bot-settings-editor'
 
 export function BotInstructions({
   workspaceKey,
+  botId,
   mobile,
   open,
   onOpenChange,
   trigger,
 }: {
   workspaceKey: string
+  botId?: string
   mobile: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -31,6 +33,7 @@ export function BotInstructions({
   const editor = open && (
     <BotSettingsEditor
       workspaceKey={workspaceKey}
+      botId={botId}
       onClose={() => onOpenChange(false)}
     />
   )

@@ -85,6 +85,20 @@
       "when": 1796271863714,
       "tag": "0011_chat_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796434192502,
+      "tag": "0012_chat_title",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796436948640,
+      "tag": "0013_workspace_chats",
+      "breakpoints": true
     }
   ]
 }

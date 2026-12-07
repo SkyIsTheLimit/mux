@@ -23,7 +23,7 @@ function decode(raw: string): Draft {
 }
 
 function createDraftStore(workspaceKey: string) {
-  // Each workspace has one Mux chat, shared by all of its projects.
+  // Workspace Chat keeps its original workspace key.
   const key = `mux:chat-draft-v2:${workspaceKey}`
   const legacyKey = `mux:chat-draft:${workspaceKey}`
   const listeners = new Set<() => void>()
