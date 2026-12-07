@@ -77,6 +77,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('opens the project browser from Settings and preserves the composer draft', async () => {
+  openWorkspace()
+  typeDraft('Keep this draft')
+  fireEvent.click(screen.getByRole('button', { name: 'Attachments' }))
+  expect(composer().value).toBe('Keep this draft')
+  const menu = screen.getByRole('button', { name: 'More options' })
+  fireEvent.click(menu)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Projects' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add Project' }))
+  const back = await screen.findByRole('button', { name: 'Back to workspace' })
+  expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
+  await waitFor(() => expect(document.activeElement).toBe(back))
+  fireEvent.click(back)
+  expect(composer().value).toBe('Keep this draft')
+  expect(document.activeElement).toBe(menu)
+})
+
 it.each([
   { layout: 'List', queuedGroup: 'In progress' },
   { layout: 'Kanban', queuedGroup: 'In progress' },

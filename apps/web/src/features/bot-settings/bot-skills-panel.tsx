@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 
 type Skill = {

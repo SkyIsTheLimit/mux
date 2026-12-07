@@ -1,11 +1,11 @@
 import type { Session } from '@mux/protocol'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import {
   Popover,
   PopoverContent,
   PopoverTitle,
   PopoverTrigger,
-} from '@/components/ui/popover'
+} from '@mux/ui/popover'
 import { statusIcon } from './activity-status'
 
 const labelByStatus = {

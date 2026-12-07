@@ -1,3 +1,5 @@
+"use client"
+
 import * as React from "react"
 import {
   MessageScroller as MessageScrollerPrimitive,
@@ -7,7 +9,7 @@ import {
 } from "@shadcn/react/message-scroller"
 import { cn } from "cn"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@mux/ui/button"
 import { ArrowDownIcon } from "lucide-react"
 
 function MessageScrollerProvider(

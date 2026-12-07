@@ -1,10 +1,10 @@
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@mux/ui/avatar'
 import { useId, useState } from 'react'
 
 import { InteractiveCharacter } from '@mux/characters'
 import { BotInstructions } from '@/features/bot-settings/bot-instructions'
 import { Spinner } from '@agilek/cli-loaders'
-import { cn } from '@/lib/utils'
+import { cn } from '@mux/ui/utils'
 
 function MuxName({ id, pending }: { id: string; pending: boolean }) {
   const loader = pending && (

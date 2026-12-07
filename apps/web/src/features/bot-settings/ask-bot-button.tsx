@@ -1,5 +1,5 @@
 import { AtSignIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@mux/ui/dropdown-menu'
 
 export function AskBotButton({
   bots,

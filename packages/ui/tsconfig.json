@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.packages.json",
+  "include": ["src"],
+  "compilerOptions": {
+    "paths": {
+      "@mux/ui": ["./src"],
+      "@mux/ui/*": ["./src/*"]
+    }
+  }
+}

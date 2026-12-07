@@ -16,6 +16,6 @@ export default [
     },
   },
   {
-    ignores: ['eslint.config.ts', 'prettier.config.ts', 'src/components/ui/**'],
+    ignores: ['eslint.config.ts', 'prettier.config.ts'],
   },
 ]

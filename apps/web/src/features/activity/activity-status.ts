@@ -4,7 +4,7 @@ import {
   CircleXIcon,
   ClockIcon,
 } from 'lucide-react'
-import { Spinner } from '@/components/ui/spinner'
+import { Spinner } from '@mux/ui/spinner'
 
 export const statusIcon = {
   queued: ClockIcon,

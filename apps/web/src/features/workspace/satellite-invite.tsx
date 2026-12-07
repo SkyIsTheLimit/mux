@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { getRouteApi } from '@tanstack/react-router'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { Textarea } from '@/components/ui/textarea'
+} from '@mux/ui/card'
+import { Textarea } from '@mux/ui/textarea'
 import { satelliteInviteCommand } from './satellite-invite-command'
 
 const inviteRoute = getRouteApi('/invite')

@@ -1,7 +1,7 @@
 import type { Machine, ProjectLink } from '@mux/protocol'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { NativeSelect, NativeSelectOption } from '@mux/ui/native-select'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import { XIcon } from 'lucide-react'
 
 export function ProjectSelector({

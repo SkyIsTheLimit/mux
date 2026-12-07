@@ -5,13 +5,13 @@ import {
   DialogContent,
   DialogTitle,
   DialogTrigger,
-} from '@/components/ui/dialog'
+} from '@mux/ui/dialog'
 import {
   Drawer,
   DrawerContent,
   DrawerTitle,
   DrawerTrigger,
-} from '@/components/ui/drawer'
+} from '@mux/ui/drawer'
 import { BotSettingsEditor } from './bot-settings-editor'
 
 export function BotInstructions({

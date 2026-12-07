@@ -1,10 +1,10 @@
 import { Grid2X2Icon, ListIcon } from 'lucide-react'
 import { KanbanBoard, TaskList } from '@/features/tasks'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@mux/ui/tabs'
 import { workspaceTabIcons, workspaceTabs } from './workspace-tabs'
 
 import { Artifacts } from '@/features/artifacts'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import type { ReactNode } from 'react'
 import type { TaskViewProps } from '@/features/tasks'
 import type { WorkspaceTab } from './workspace-tabs'

@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { InputGroupButton } from '@/components/ui/input-group'
+import { InputGroupButton } from '@mux/ui/input-group'
 import { PlusIcon } from 'lucide-react'
 
 export function AttachmentsButton({

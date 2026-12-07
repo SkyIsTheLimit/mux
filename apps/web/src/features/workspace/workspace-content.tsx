@@ -1,4 +1,4 @@
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@mux/ui/alert'
 import {
   AttachmentsButton,
   PromptComposer,
@@ -12,12 +12,12 @@ import {
 import { useEffect, useRef, useState } from 'react'
 
 import { AskBotButton } from '@/features/bot-settings/ask-bot-button'
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import { CircleAlertIcon } from 'lucide-react'
 import type { Machine } from '@mux/protocol'
 import { MuxAvatar } from './mux-avatar'
 import { ProjectSelector as ProjectBrowser } from './project-selector'
-import { Spinner } from '@/components/ui/spinner'
+import { Spinner } from '@mux/ui/spinner'
 import { WorkspacePanel } from './workspace-panel'
 import { WorkspaceSelectorButton } from './workspace-selector-button'
 import { WorkspaceSettingsMenu } from '@/features/user-preferences/workspace-settings-menu'
@@ -75,6 +75,11 @@ export function WorkspaceContent({
   const responders = chat?.responders
   const askMessageId = chat?.needsResponderMessageId
 
+  function openProjectBrowser(returnFocus: HTMLButtonElement | null) {
+    projectBrowserTrigger.current = returnFocus
+    setProjectsOpen(true)
+  }
+
   useEffect(() => {
     if (!projectBrowserTrigger.current) return
     if (projectsOpen) {
@@ -121,6 +126,8 @@ export function WorkspaceContent({
           desktopSettings={
             <WorkspaceSettingsMenu
               mobile={false}
+              onAddProject={openProjectBrowser}
+              projects={projects}
               satellites={connection?.machines}
             />
           }
@@ -140,6 +147,8 @@ export function WorkspaceContent({
               <div className="pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] right-4 md:hidden">
                 <WorkspaceSettingsMenu
                   mobile
+                  onAddProject={openProjectBrowser}
+                  projects={projects}
                   satellites={connection?.machines}
                 />
               </div>
@@ -210,13 +219,7 @@ export function WorkspaceContent({
               >
                 <div className="absolute inset-x-2 bottom-2 flex justify-between">
                   <div className="flex min-w-0 items-center gap-1">
-                    <AttachmentsButton
-                      aria-label="Projects"
-                      onClick={(event) => {
-                        projectBrowserTrigger.current = event.currentTarget
-                        setProjectsOpen(true)
-                      }}
-                    />
+                    <AttachmentsButton disabled />
                     {workspaces && (
                       <WorkspaceSelectorButton
                         active={workspaceKey}
