@@ -10,6 +10,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.11",
     "@mux/bot-runtime": "workspace:*",
+    "@mux/plugins": "workspace:*",
     "@mux/protocol": "workspace:*",
     "better-auth": "^1.7.28",
     "drizzle-orm": "^0.45.4",

@@ -1,0 +1,16 @@
+{
+  "name": "@mux/plugins",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./src/api.ts",
+    "./runtime": "./src/runtime.ts",
+    "./registry": "./src/registry.ts"
+  },
+  "scripts": {
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  }
+}

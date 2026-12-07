@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pluginDefinition } from "./plugins/contract.ts";
+import { pluginDefinition } from "@mux/plugins/api";
 import { internalPluginTools, muxCorePlugin } from "./plugins/registry.ts";
 import { createBotToolset, createHubToolBindings, defaultMuxToolIds } from "./tools.ts";
 import type { BotToolActions } from "./tools.ts";
