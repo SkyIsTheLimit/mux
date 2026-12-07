@@ -523,6 +523,29 @@ test(
     if (cert && key) assert.match(sessionCookie, /; Secure/i);
     const cookie = sessionCookie.split(";")[0];
     const auth = { cookie, origin, "Content-Type": "application/json" };
+    const pluginDraft = (await mux("hub", ["plugin", "init", "fixture-skill"])).trim();
+    await mkdir(join(pluginDraft, "skills"));
+    await writeFile(join(pluginDraft, "plugin.json"), JSON.stringify({
+      specVersion: 1,
+      id: "fixture-skill",
+      name: "Fixture Skill",
+      tools: {},
+      skills: { review: "Review the fixture." },
+    }));
+    await writeFile(join(pluginDraft, "skills", "review.md"), "Review the fixture.");
+    const readPluginSkill = async () => {
+      const response = await fetch(origin + "/api/machine/bot/skills", { headers: auth });
+      assert.equal(response.status, 200);
+      const { skills } = await response.json() as { skills: { id: string; enabled: boolean }[] };
+      return skills.find(({ id }) => id === "plugin:fixture-skill/review");
+    };
+    assert.equal(await readPluginSkill(), undefined);
+    await mux("hub", ["plugin", "enable", "fixture-skill"]);
+    const pluginSkill = await readPluginSkill();
+    assert.equal(pluginSkill?.id, "plugin:fixture-skill/review",
+      "The running Hub must read plugins enabled by the CLI");
+    assert.equal(pluginSkill.enabled, false);
+
     const workspacePage = await fetch(origin + "/", { headers: auth });
     assert.equal(workspacePage.status, 200);
     const workspaceHtml = await workspacePage.text();

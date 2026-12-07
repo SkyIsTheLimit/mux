@@ -8,9 +8,9 @@ import { muxCorePlugin } from "./registry.ts";
 
 export function pluginFolder() {
   return join(
-    process.env.MUX_STATE_DIR ?? (process.env.MUX_HUB_STATE
+    process.env.MUX_HUB_STATE
       ? dirname(process.env.MUX_HUB_STATE)
-      : join(homedir(), ".mux")),
+      : (process.env.MUX_STATE_DIR ?? join(homedir(), ".mux")),
     "plugins",
   );
 }
