@@ -3,8 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { createOrchestrator } from "./index.ts";
-import type { BotToolActions } from "./tools.ts";
+import { createOrchestrator } from "@mux/bot-runtime";
+import type { BotToolActions } from "@mux/bot-runtime";
 
 test("a chat bot can search for and cite a public source", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "mux-bot-search-"));

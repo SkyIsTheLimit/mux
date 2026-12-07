@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { readdir } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
@@ -59,7 +60,7 @@ export async function installerResponse(request: Request, file: string) {
     })
   if (file !== 'source.tar.gz') return new Response(null, { status: 404 })
 
-  const cwd = resolve('../..')
+  const cwd = fileURLToPath(new URL('../../../', import.meta.url))
   const files = await satelliteArchiveFiles(cwd)
   const tar = spawn('tar', ['-czf', '-', ...files], {
     cwd,
@@ -81,7 +82,7 @@ export async function installerResponse(request: Request, file: string) {
 }
 
 async function satelliteArchiveFiles(root: string) {
-  const packages = ['cli', 'coding-worker', 'machine-gateway', 'protocol']
+  const packages = ['cli', 'coding-worker', 'satellite', 'protocol']
   const entries = await Promise.all(
     packages.map((name) =>
       readdir(resolve(root, 'packages', name, 'src'), {
@@ -106,6 +107,7 @@ async function satelliteArchiveFiles(root: string) {
     'pnpm-workspace.yaml',
     'apps/web/package.json',
     'packages/bot-runtime/package.json',
+    'packages/hub/package.json',
     ...packages.map((name) => `packages/${name}/package.json`),
     ...sources,
   ]

@@ -46,8 +46,5 @@ export function createSatelliteSocket() {
   function disconnect() {
     for (const socket of sockets.clients) socket.terminate()
   }
-  // The next connection must use the same fresh SSR modules as the HTTP routes.
-  import.meta.hot?.on('vite:beforeFullReload', disconnect)
-  import.meta.hot?.dispose(disconnect)
   return { upgrade, disconnect }
 }

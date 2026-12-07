@@ -51,7 +51,7 @@ export function registerHubInstall(install: Command, development: boolean) {
       console.log(settings.origin);
 
       if (!newlyInstalled || !options.start || !process.stdin.isTTY) return;
-      const { readPairing } = await import("./satellite.ts");
+      const { readPairing } = await import("@mux/satellite");
       if (readPairing()) return;
       const approved = await withPrompt(async (ask) =>
         /^y(?:es)?$/i.test(

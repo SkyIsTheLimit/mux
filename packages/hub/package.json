@@ -1,0 +1,25 @@
+{
+  "name": "@mux/hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/daemon.ts",
+    "db:generate": "drizzle-kit generate",
+    "test": "node --test src/*.test.ts src/db/*.test.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@mux/bot-runtime": "workspace:*",
+    "@mux/protocol": "workspace:*",
+    "better-auth": "^1.7.28",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "ws": "^8.23.0",
+    "@mastra/core": "latest",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "drizzle-kit": "^0.31.11"
+  }
+}

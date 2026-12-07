@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -93,7 +94,7 @@ export function getHubDatabase() {
     const directory = process.env.MUX_HUB_STATE
     if (!directory) throw new Error('Start the Hub with mux hub start.')
     mkdirSync(directory, { recursive: true, mode: 0o700 })
-    return connectDatabase(join(directory, 'hub.sqlite'), 'migrations')
+    return connectDatabase(join(directory, 'hub.sqlite'), fileURLToPath(new URL('../../migrations/', import.meta.url)))
   })().catch((error) => {
     database = undefined
     throw error

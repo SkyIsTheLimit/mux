@@ -3,6 +3,7 @@
 import { tanstackConfig } from '@tanstack/eslint-config'
 
 export default [
+  { ignores: ['.output/**', '.nitro/**'] },
   ...tanstackConfig,
   {
     rules: {
