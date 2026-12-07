@@ -12,7 +12,10 @@
     "./chats/server": "./src/chats/server/index.ts",
     "./artifacts/components": "./src/artifacts/components/index.ts",
     "./artifacts/db": "./src/artifacts/db/index.ts",
-    "./artifacts/server": "./src/artifacts/server/index.ts"
+    "./artifacts/server": "./src/artifacts/server/index.ts",
+    "./coding-agents/components": "./src/coding-agents/components/index.ts",
+    "./coding-agents/db": "./src/coding-agents/db/index.ts",
+    "./coding-agents/server": "./src/coding-agents/server/index.ts"
   },
   "scripts": {
     "test": "node --test src/*/server/*.test.ts"
@@ -25,6 +28,8 @@
     "react": "^19.2.0",
     "@streamdown/mermaid": "1.0.4",
     "streamdown": "^2.8.1",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-virtual": "3.14.32",
     "zod": "^4.0.0"
   },
   "devDependencies": {
