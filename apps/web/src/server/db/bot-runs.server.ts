@@ -32,7 +32,11 @@ export function readBotConfiguration(
   botActorId: string,
 ) {
   return db
-    .select({ configuration: botConfigurations, presetKey: bots.presetKey })
+    .select({
+      configuration: botConfigurations,
+      presetKey: bots.presetKey,
+      botName: bots.name,
+    })
     .from(botConfigurations)
     .innerJoin(bots, eq(bots.actorId, botConfigurations.botActorId))
     .where(and(eq(bots.workspaceId, workspaceId), eq(bots.actorId, botActorId)))
@@ -85,7 +89,11 @@ export async function startBotRun(
     startedAt: Date.now(),
     status: 'running',
   })
-  return { ...revision, presetKey: configuration.presetKey }
+  return {
+    ...revision,
+    presetKey: configuration.presetKey,
+    botName: configuration.botName,
+  }
 }
 
 export function removeChatRuns(db: Database, chatId: string) {

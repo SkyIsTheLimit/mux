@@ -28,6 +28,7 @@ type BotInput = { kind: 'chat_message'; messageId: string } | BotEventInput
 
 type BotTurn = {
   kind: BotInput['kind']
+  botName: string
   id: string
   decide: BotDecision
   controller: AbortController
@@ -173,8 +174,8 @@ function createBotChatRuntime(
         await history.failRun(turn.id)
         active = undefined
         error = turn.signal.aborted
-          ? 'Mux didn’t reply in time. Send the message again to retry.'
-          : 'Mux couldn’t reach its model. Check the model configuration and try again.'
+          ? `${turn.botName} didn’t reply in time. Send the message again to retry.`
+          : `${turn.botName} couldn’t reach its model. Check the model configuration and try again.`
         await startNextInput()
       })
     }
@@ -241,6 +242,7 @@ function createBotChatRuntime(
     const controller = new AbortController()
     const turn: BotTurn = {
       kind: input.kind,
+      botName: configuration.botName || 'The bot',
       id,
       decide: runtime.decide,
       controller,

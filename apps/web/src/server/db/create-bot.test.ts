@@ -147,8 +147,20 @@ test('creates workspace bots from the API and scopes their settings to the works
   assert.equal((await request('bot/skills?botId=' + outside.botId)).status, 404)
 
   await service.setDefaultResponder(bot.id)
-  assert.equal((await create()).name, 'New bot')
-  assert.equal((await create()).name, 'New bot 2')
+  const directIdentity = await readWorkspace(
+    db,
+    workspace.id,
+    owner.ownerActorId,
+    individual.id,
+  )
+  assert.ok(directIdentity)
+  const direct = await createWorkspaceService(db, directIdentity)
+  t.after(() => direct.dispose())
+  const concurrent = await Promise.all([create(), direct.createBot()])
+  assert.deepEqual(concurrent.map(({ name }) => name).sort(), [
+    'New bot',
+    'New bot 2',
+  ])
   assert.equal((await service.responders()).defaultBotActorId, bot.id)
   await service.setDefaultResponder(null)
   await create()

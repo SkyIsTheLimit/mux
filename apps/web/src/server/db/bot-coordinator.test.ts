@@ -93,6 +93,8 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     identity,
     Object.assign(
       async ({ prompt }: { prompt?: string }) => {
+        if (prompt?.endsWith('@Specialist fail'))
+          throw new Error('Fixture model failure.')
         prompts.push(prompt)
         await new Promise<void>((resolve) => releases.push(resolve))
         return { message: 'Finished.' }
@@ -318,4 +320,11 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     messageId: replies[0].id,
   })
   assert.equal((await db.select().from(botRuns)).length, 3)
+  await send('@Specialist fail', [mention(0, '@Specialist', otherBot)])
+  for (let i = 0; (await service.snapshot()).chat.pending && i < 20; i += 1)
+    await setTimeout(5)
+  assert.match(
+    (await service.snapshot()).chat.error,
+    /^Specialist couldn’t reach its model/,
+  )
 })
