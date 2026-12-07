@@ -3,12 +3,12 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import { Empty } from '@/components/ui/empty'
-import { TaskItem } from './task-item'
-import { TaskStatusLabel } from './task-status-label'
-import { useTaskGroups } from './use-task-groups'
-import type { TaskViewProps } from './use-task-groups'
+} from '@mux/ui/collapsible'
+import { Empty } from '@mux/ui/empty'
+import { TaskItem } from './task-item.tsx'
+import { TaskStatusLabel } from './task-status-label.tsx'
+import { useTaskGroups } from './use-task-groups.ts'
+import type { TaskViewProps } from './use-task-groups.ts'
 
 export function TaskList(props: TaskViewProps) {
   const { tasks, ...actions } = props

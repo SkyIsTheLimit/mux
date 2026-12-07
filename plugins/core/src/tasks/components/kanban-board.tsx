@@ -1,7 +1,7 @@
-import { TaskGroup } from './task-group'
-import { TaskStatusLabel } from './task-status-label'
-import type { TaskViewProps } from './use-task-groups'
-import { useTaskGroups } from './use-task-groups'
+import { TaskGroup } from './task-group.tsx'
+import { TaskStatusLabel } from './task-status-label.tsx'
+import type { TaskViewProps } from './use-task-groups.ts'
+import { useTaskGroups } from './use-task-groups.ts'
 
 export function KanbanBoard({ tasks, ...actions }: TaskViewProps) {
   const { groups, now } = useTaskGroups(tasks)

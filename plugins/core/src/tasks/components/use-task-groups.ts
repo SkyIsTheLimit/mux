@@ -7,12 +7,13 @@ import {
   CircleX,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { Machine, Task } from '@mux/protocol'
-import { useTaskNow } from './task-time'
+import type { Task } from '@mux/protocol'
+import { useTaskNow } from './task-time.ts'
+import type { TaskProjectOption } from './task-project-option.ts'
 
 export type TaskViewProps = {
   tasks: Task[]
-  projects: NonNullable<Machine['projects']>
+  projects: readonly TaskProjectOption[]
   busy: boolean
   onOpen: (task: Task) => void
   onBuild: (id: string, targetId?: string) => Promise<boolean>

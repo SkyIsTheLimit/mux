@@ -4,21 +4,21 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
+} from '@mux/ui/card'
 import { EllipsisIcon, PlayIcon, RefreshCcw } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@mux/ui/button'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '@/components/ui/dropdown-menu'
-import { Spinner } from '@/components/ui/spinner'
+} from '@mux/ui/dropdown-menu'
+import { Spinner } from '@mux/ui/spinner'
 import type { Task } from '@mux/protocol'
-import { getTaskDisplayStatus } from './use-task-groups'
-import type { TaskViewProps } from './use-task-groups'
-import { formatUpdatedAt } from './task-time'
+import { getTaskDisplayStatus } from './use-task-groups.ts'
+import type { TaskViewProps } from './use-task-groups.ts'
+import { formatUpdatedAt } from './task-time.ts'
 
 export function TaskItem({
   task,

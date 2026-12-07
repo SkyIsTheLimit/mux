@@ -1,8 +1,8 @@
-import { FormFieldLabel } from '@/features/shared/form-field-label'
+import { FormFieldLabel } from '@mux/ui/form-field-label'
 import { useId } from 'react'
-import type { Machine } from '@mux/protocol'
-import { Field } from '@/components/ui/field'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Field } from '@mux/ui/field'
+import { NativeSelect, NativeSelectOption } from '@mux/ui/native-select'
+import type { TaskProjectOption } from './task-project-option.ts'
 
 export function TaskProjectFields({
   projects,
@@ -10,7 +10,7 @@ export function TaskProjectFields({
   disabled,
   onProjectChange,
 }: {
-  projects: NonNullable<Machine['projects']>
+  projects: readonly TaskProjectOption[]
   projectId: string
   disabled?: boolean
   onProjectChange: (id: string) => void

@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
-import { TaskStatusLabel } from './task-status-label'
-import { TaskItem } from './task-item'
-import type { TaskViewProps } from './use-task-groups'
-import { cn } from '@/lib/utils'
+import { TaskStatusLabel } from './task-status-label.tsx'
+import { TaskItem } from './task-item.tsx'
+import type { TaskViewProps } from './use-task-groups.ts'
+import { cn } from '@mux/ui/utils'
 
 export function TaskGroup({
   label,
