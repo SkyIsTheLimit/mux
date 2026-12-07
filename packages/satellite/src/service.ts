@@ -1,7 +1,18 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { gatewaySnapshot, maxPromptRequestBytes, satelliteRequest } from "@mux/protocol";
+import {
+  gatewaySnapshot,
+  maxPromptRequestBytes,
+  parseHubOrigin,
+  satelliteRequest,
+} from "@mux/protocol";
 import { createSatelliteApp } from "./index.ts";
 import { WebSocket } from "ws";
 import { createWebSearch } from "./search-web.ts";
@@ -9,7 +20,10 @@ import { createRunReporter } from "./report-run.ts";
 import { homedir } from "node:os";
 
 function stateDirectory() {
-  return join(process.env.MUX_STATE_DIR || join(homedir(), ".mux"), "satellite");
+  return join(
+    process.env.MUX_STATE_DIR || join(homedir(), ".mux"),
+    "satellite",
+  );
 }
 
 type Pairing = {
@@ -26,6 +40,25 @@ export function readPairing(): Pairing | undefined {
   return existsSync(file)
     ? (JSON.parse(readFileSync(file, "utf8")) as Pairing)
     : undefined;
+}
+
+export function updatePairingOrigin(value: string) {
+  const origin = parseHubOrigin(value);
+  const pairing = readPairing();
+  if (!pairing) throw new Error("Run mux install satellite first.");
+  if (origin === pairing.origin) return origin;
+  const file = join(stateDirectory(), "pairing.json");
+  const temporary = file + "." + crypto.randomUUID();
+  try {
+    writeFileSync(temporary, JSON.stringify({ ...pairing, origin }), {
+      mode: 0o600,
+      flag: "wx",
+    });
+    renameSync(temporary, file);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+  return origin;
 }
 
 export async function pair(

@@ -8,7 +8,7 @@ const role = process.argv[2]
 const watched = process.argv[3] === '--managed-watch'
 try {
   if (role === 'hub') {
-    await manageProcess(role, async (directory) => {
+    await manageProcess(role, async (directory, signal) => {
       process.env.MUX_HUB_STATE = directory
       const development = process.env.MUX_CLI_DEV === '1'
       process.env.NODE_ENV = development ? 'development' : 'production'
@@ -17,19 +17,21 @@ try {
       if (existsSync(envFile)) process.loadEnvFile(envFile)
       if (!development) process.env.MUX_STATE_DIR = directory
       const { startHubProcess } = await import('./hub-process.ts')
-      const hub = await startHubProcess()
+      const hub = await startHubProcess(signal)
       try {
         const web = await startWebProcess(
           hub.webPort,
           hub.webOrigin,
           hub.origin,
-          hub.satelliteOrigin,
+          hub.satellitePort,
           development,
+          signal,
         )
         return {
           status: () =>
             `${development ? 'Dev Hub' : 'Hub'} running at ${hub.webOrigin} (PID ${process.pid})`,
           connectedSatellites: hub.connectedSatellites,
+          exited: Promise.race([hub.exited, web.exited]),
           async stop() {
             await Promise.all([web.stop(), hub.stop()])
           },

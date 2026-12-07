@@ -10,20 +10,20 @@ import {
 } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 
+import { satelliteInviteCommand } from './satellite-invite-command'
+
 const inviteRoute = getRouteApi('/invite')
 
 export function SatelliteInvite() {
-  const origin = inviteRoute.useLoaderData()
+  const { origin, port } = inviteRoute.useLoaderData()
   const [command, setCommand] = useState('')
   const [copied, setCopied] = useState(false)
+  const [needsHttpsEndpoint, setNeedsHttpsEndpoint] = useState(false)
   useEffect(() => {
-    const code = window.location.hash.slice(1)
-    if (!origin || !/^[\w-]{43}$/.test(code)) return
-    const quotedOrigin = "'" + origin.replaceAll("'", "'\\''") + "'"
-    setCommand(
-      `curl -fsS -H 'Authorization: Bearer ${code}' ${quotedOrigin}/api/satellite/install/install.sh | bash -s -- ${quotedOrigin} '${code}'`,
-    )
-  }, [origin])
+    const page = new URL(window.location.href)
+    setCommand(satelliteInviteCommand(page, origin, port))
+    setNeedsHttpsEndpoint(!origin && page.protocol === 'https:')
+  }, [origin, port])
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <Card className="w-full max-w-xl">
@@ -64,7 +64,11 @@ export function SatelliteInvite() {
             </>
           ) : (
             <p className="text-sm">
-              Open the complete invite link printed by mux satellite invite.
+              {!origin && !port
+                ? 'The Web BFF has no Satellite endpoint configured.'
+                : needsHttpsEndpoint
+                  ? 'Configure MUX_HUB_PUBLIC_URL with the HTTPS Satellite endpoint.'
+                  : 'Open the complete invite link printed by mux satellite invite.'}
             </p>
           )}
         </CardContent>

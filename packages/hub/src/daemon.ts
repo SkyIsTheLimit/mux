@@ -13,8 +13,8 @@ process.env.MUX_HUB_STATE ??= join(
 try {
   if (process.env.MUX_CLI_DEV === '1') await seedDevelopmentHub()
   const hub = await serveHub()
-  const { origin, satelliteOrigin, webOrigin, webPort } = hub
-  process.send?.({ origin, satelliteOrigin, webOrigin, webPort })
+  const { origin, satelliteOrigin, satellitePort, webOrigin, webPort } = hub
+  process.send?.({ origin, satellitePort, webOrigin, webPort })
   if (!process.send) {
     console.log(`Web BFF upstream: ${origin}`)
     console.log(`Satellite endpoint: ${satelliteOrigin}`)

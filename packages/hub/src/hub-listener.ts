@@ -15,10 +15,16 @@ export function hubListener(settings: { port: number; origin: string }) {
       'MUX_HUB_PORT must be a port between 1 and 65535 other than the Web BFF port.',
     )
 
-  const localOrigin = `http://127.0.0.1:${port}`
-  const hostname = new URL(settings.origin).hostname
-  const publicOrigin = parseHubOrigin(
-    process.env.MUX_HUB_PUBLIC_URL ?? `http://${hostname}:${port}`,
-  )
-  return { port, localOrigin, publicOrigin }
+  const host = process.env.MUX_HUB_HOST ?? '0.0.0.0'
+  const localHost =
+    host === '0.0.0.0' ? '127.0.0.1' : host === '::' ? '::1' : host
+  const localOrigin = `http://${localHost.includes(':') ? `[${localHost}]` : localHost}:${port}`
+  const browser = new URL(settings.origin)
+  const configured = process.env.MUX_HUB_PUBLIC_URL
+  const publicOrigin = configured
+    ? parseHubOrigin(configured)
+    : browser.protocol === 'http:'
+      ? `http://${browser.hostname}:${port}`
+      : localOrigin
+  return { host, port, localOrigin, publicOrigin }
 }

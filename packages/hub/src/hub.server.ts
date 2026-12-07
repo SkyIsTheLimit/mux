@@ -11,7 +11,7 @@ import { workspaceHttp } from './workspace-http.ts'
 export async function serveHub() {
   const settings = await readHubSettings()
   if (!settings) throw new Error('Run mux install hub first.')
-  const { port, publicOrigin } = hubListener(settings)
+  const { host, port, publicOrigin } = hubListener(settings)
   const app = new Hono()
     .route('/', workspaceHttp)
     .get('/internal/satellites', async (c) =>
@@ -34,7 +34,7 @@ export async function serveHub() {
   })
   const satelliteServer = serve({
     fetch: satelliteApi.fetch,
-    hostname: process.env.MUX_HUB_HOST ?? '0.0.0.0',
+    hostname: host,
     port,
     overrideGlobalObjects: false,
   })
@@ -54,6 +54,7 @@ export async function serveHub() {
   return {
     origin: `http://127.0.0.1:${address.port}`,
     satelliteOrigin: publicOrigin,
+    satellitePort: port,
     webOrigin: settings.origin,
     webPort: settings.port,
     async stop() {

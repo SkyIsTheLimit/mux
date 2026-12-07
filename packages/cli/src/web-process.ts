@@ -9,9 +9,11 @@ export async function startWebProcess(
   port: number,
   webOrigin: string,
   hubOrigin: string,
-  satelliteOrigin: string,
+  satellitePort: number,
   development: boolean,
+  signal: AbortSignal,
 ) {
+  signal.throwIfAborted()
   const entry = new URL(
     development ? 'node_modules/vite/bin/vite.js' : '.output/server/index.mjs',
     webDirectory,
@@ -30,12 +32,16 @@ export async function startWebProcess(
       HOST: '0.0.0.0',
       PORT: String(port),
       MUX_WEB_ORIGIN: webOrigin,
-      MUX_HUB_PUBLIC_URL: satelliteOrigin,
+      MUX_HUB_PORT: String(satellitePort),
       MUX_HUB_URL: hubOrigin,
     },
     stdio: 'inherit',
   })
-  const exited = once(child, 'exit')
+  const terminate = () => child.kill('SIGTERM')
+  signal.addEventListener('abort', terminate, { once: true })
+  const exited = once(child, 'exit').finally(() =>
+    signal.removeEventListener('abort', terminate),
+  )
   async function stop() {
     child.kill('SIGTERM')
     await exited
@@ -62,7 +68,7 @@ export async function startWebProcess(
         throw new Error('Web BFF did not become ready.')
       })(),
     ])
-    return { stop }
+    return { exited, stop }
   } catch (error) {
     await stop().catch(() => {})
     throw error

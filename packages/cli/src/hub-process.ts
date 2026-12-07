@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url'
 
 type HubAddress = {
   origin: string
-  satelliteOrigin: string
+  satellitePort: number
   webOrigin: string
   webPort: number
 }
 
-export async function startHubProcess() {
+export async function startHubProcess(signal: AbortSignal) {
+  signal.throwIfAborted()
   const entry = fileURLToPath(
     new URL('../../hub/src/daemon.ts', import.meta.url),
   )
@@ -24,7 +25,11 @@ export async function startHubProcess() {
     if (message && typeof message === 'object' && 'event' in message)
       events.publish(message.event)
   })
-  const exited = once(child, 'exit')
+  const terminate = () => child.kill('SIGTERM')
+  signal.addEventListener('abort', terminate, { once: true })
+  const exited = once(child, 'exit').finally(() =>
+    signal.removeEventListener('abort', terminate),
+  )
   async function stop() {
     child.kill('SIGTERM')
     await exited
@@ -39,6 +44,7 @@ export async function startHubProcess() {
     if ('error' in hub) throw new Error(hub.error)
     return {
       ...hub,
+      exited,
       stop,
       async connectedSatellites(): Promise<string[]> {
         const response = await fetch(hub.origin + '/internal/satellites', {
@@ -50,7 +56,7 @@ export async function startHubProcess() {
       },
     }
   } catch (error) {
-    await stop()
+    await stop().catch(() => {})
     throw error
   }
 }

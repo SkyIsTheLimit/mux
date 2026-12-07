@@ -373,34 +373,47 @@ test(
     assert.ok(initial.includes(origin));
     const supervisorPid = /PID (\d+)/.exec(initial)?.[1];
     assert.ok(supervisorPid);
-    const processList = await promisify(execFile)("ps", [
-      "-axo",
-      "ppid=,command=",
-    ]);
-    assert.ok(
-      processList.stdout.split("\n").some((line) => {
-        const [parent, ...command] = line.trim().split(/\s+/);
-        return (
-          parent === supervisorPid &&
-          command.some((part) => part.endsWith("/packages/hub/src/daemon.ts"))
+    async function childPid(supervisor: string, entry: string) {
+      const { stdout } = await promisify(execFile)("ps", [
+        "-axo",
+        "pid=,ppid=,command=",
+      ]);
+      const child = stdout
+        .split("\n")
+        .map((line) => line.trim().split(/\s+/))
+        .find(
+          ([, parent, ...command]) =>
+            parent === supervisor &&
+            command.some((part) => part.endsWith(entry)),
         );
-      }),
-      "The Web BFF must serve requests with Hub running in a separate process.",
+      assert.ok(
+        child,
+        `The CLI did not launch ${entry} as a separate process.`,
+      );
+      return Number(child[0]);
+    }
+
+    const hubEntry = "/packages/hub/src/daemon.ts";
+    await childPid(supervisorPid, hubEntry);
+    const webPid = await childPid(
+      supervisorPid,
+      dev ? "/vite/bin/vite.js" : "/.output/server/index.mjs",
     );
-    assert.ok(
-      processList.stdout.split("\n").some((line) => {
-        const [parent, ...command] = line.trim().split(/\s+/);
-        return (
-          parent === supervisorPid &&
-          command.some((part) =>
-            part.endsWith(
-              dev ? "/vite/bin/vite.js" : "/.output/server/index.mjs",
-            ),
-          )
-        );
-      }),
-      "The CLI must launch the stock Web BFF as a separate child process.",
-    );
+    process.kill(webPid, "SIGTERM");
+    const waitForHubStop = () =>
+      until(
+        async () =>
+          (await mux("hub", ["hub", "status"])).includes("hub is stopped"),
+        "The CLI still reports running after a child stopped.",
+      );
+    await waitForHubStop();
+    const recovery = await startHub();
+    const newSupervisorPid = /PID (\d+)/.exec(recovery)?.[1];
+    assert.ok(newSupervisorPid);
+    assert.notEqual(newSupervisorPid, supervisorPid);
+    process.kill(await childPid(newSupervisorPid, hubEntry), "SIGTERM");
+    await waitForHubStop();
+    await startHub();
     assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
     const overview = await mux("hub", []);
     assert.match(overview, /Hub: installed \(running\)/);
@@ -649,7 +662,28 @@ test(
       (await catalog.json()).workers.map((worker: { id: string }) => worker.id),
       [workerId],
     );
+    await assert.rejects(
+      mux("satellite", ["satellite", "set-hub", origin]),
+      /stop before changing/,
+    );
     await mux("satellite", ["satellite", "stop"]);
+    const pairingPath = join(satelliteState, "pairing.json");
+    const originalPairing = JSON.parse(await readFile(pairingPath, "utf8"));
+    await mux("satellite", ["satellite", "set-hub", origin]);
+    assert.equal(
+      JSON.parse(await readFile(pairingPath, "utf8")).origin,
+      origin,
+    );
+    await assert.rejects(
+      mux("satellite", ["install", "satellite", "--hub", hubOrigin]),
+      /satellite set-hub/,
+    );
+    await mux("satellite", ["satellite", "set-hub", hubOrigin]);
+    assert.deepEqual(
+      JSON.parse(await readFile(pairingPath, "utf8")),
+      originalPairing,
+    );
+
     await until(
       async () => !(await workspace()).online,
       "The Hub still sees a stopped Satellite as online.",
