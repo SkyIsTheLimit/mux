@@ -5,6 +5,7 @@ import {
 import type { Control, MessageMention, PromptImage, Run } from '@mux/protocol'
 import { createBotCoordinator } from './bot-coordinator.server.ts'
 import type { BotEventInput } from './bot-coordinator.server.ts'
+import { installedPlugins } from './plugins/installed.ts'
 import { botTools } from './bot-tools.server.ts'
 import { createBotRuntimeClient } from '@mux/bot-runtime/process-client'
 import { createHubToolBindings, createHubToolsets } from './tools.ts'
@@ -218,6 +219,7 @@ function createBotChatRuntime(
       botId,
       configuration.presetKey,
       configuration.skillIds,
+      (await installedPlugins()).flatMap((plugin) => plugin.skillFiles),
     ).catch(async (cause: unknown) => {
       await history.failRun(id)
       throw cause

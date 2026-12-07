@@ -1,3 +1,4 @@
+import { installedPlugins } from './plugins/installed.ts'
 import { listBotSkills } from '@mux/bot-runtime/storage'
 import { readBotConfiguration } from './db/bot-runs.server.ts'
 import type { Database } from './db/local.server.ts'
@@ -16,6 +17,7 @@ export function createBotSkills(
       botId,
       bot.presetKey,
       bot.configuration.skillIds,
+      (await installedPlugins()).flatMap((plugin) => plugin.skillFiles),
     )
     return { skills, configuration: bot.configuration }
   }

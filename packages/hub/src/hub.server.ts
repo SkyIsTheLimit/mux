@@ -7,11 +7,13 @@ import { readHubSettings } from './hub-config.server.ts'
 import { satelliteApi } from './satellite-api/index.ts'
 import { connectedSatelliteNames } from './satellites.server.ts'
 import { createSatelliteSocket } from './satellite-transport.server.ts'
+import { getPlugins } from './plugins/installed.ts'
 import { workspaceHttp } from './workspace-http.ts'
 
 export async function serveHub() {
   const settings = await readHubSettings()
   if (!settings) throw new Error('Run mux install hub first.')
+  await getPlugins()
   ensureHubNetwork(process.env.MUX_HUB_STATE ?? '', settings.network)
   const { hubPort, hubUrl, webPort, webUrl } = settings.network
   const app = new Hono()

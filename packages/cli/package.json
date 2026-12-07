@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "commander": "^14.0.0",
+    "@mux/plugins": "workspace:*",
     "@mux/protocol": "workspace:*",
     "@mux/satellite": "workspace:*"
   }

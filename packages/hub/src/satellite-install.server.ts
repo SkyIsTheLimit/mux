@@ -101,7 +101,12 @@ async function satelliteArchiveFiles(root: string) {
     )
     .map((entry) => relative(root, resolve(entry.parentPath, entry.name)))
     .sort()
+  // The Satellite CLI shares the plugin commands, so their local imports must travel too.
+  const pluginSources = (await readdir(resolve(root, 'plugins/api/src')))
+    .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+    .map((name) => `plugins/api/src/${name}`)
   return [
+    ...pluginSources,
     'package.json',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',

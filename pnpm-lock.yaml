@@ -364,6 +364,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@mux/plugins':
+        specifier: workspace:*
+        version: link:../../plugins/api
       '@mux/protocol':
         specifier: workspace:*
         version: link:../protocol
