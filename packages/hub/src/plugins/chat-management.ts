@@ -1,11 +1,9 @@
 import { z } from "zod";
-import type { Plugin } from "./contract.ts";
+import type { InternalToolGroup } from "./contract.ts";
 
 const text = z.string().trim().min(1).max(8000);
 
-export const chatManagementPlugin = {
-  id: "chat-management",
-  name: "Chat Management",
+export const chatTools = {
   read: {
     searchChat: [
       "Fuzzy-search prior messages in this chat.",
@@ -18,4 +16,4 @@ export const chatManagementPlugin = {
       z.object({ message: text }),
     ],
   },
-} as const satisfies Plugin;
+} as const satisfies InternalToolGroup;

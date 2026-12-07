@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Plugin } from "./contract.ts";
+import type { InternalToolGroup } from "./contract.ts";
 
 const id = z.uuid();
 const artifact = z.object({
@@ -7,9 +7,7 @@ const artifact = z.object({
   text: z.string().min(1).max(32000),
 });
 
-export const artifactsPlugin = {
-  id: "artifacts",
-  name: "Artifacts",
+export const artifactTools = {
   read: {
     getArtifact: [
       "Read a workspace artifact and its text if available.",
@@ -27,4 +25,4 @@ export const artifactsPlugin = {
       z.object({ artifactId: id }),
     ],
   },
-} as const satisfies Plugin;
+} as const satisfies InternalToolGroup;

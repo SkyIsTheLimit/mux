@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Plugin } from "./contract.ts";
+import type { InternalToolGroup } from "./contract.ts";
 
 const id = z.uuid();
 const text = z.string().trim().min(1).max(8000);
@@ -11,9 +11,7 @@ const edit = z.object({
   worktreeId: id.optional(),
 });
 
-export const taskManagementPlugin = {
-  id: "task-management",
-  name: "Task Management",
+export const taskTools = {
   read: {
     getTask: ["Read a workspace task by ID.", z.object({ taskId: id })],
     searchTasks: [
@@ -40,4 +38,4 @@ export const taskManagementPlugin = {
       z.object({ taskId: id }),
     ],
   },
-} as const satisfies Plugin;
+} as const satisfies InternalToolGroup;

@@ -1,23 +1,34 @@
-import { artifactsPlugin } from "./artifacts.ts";
-import { codingAgentsPlugin } from "./coding-agents.ts";
-import { chatManagementPlugin } from "./chat-management.ts";
-import { taskManagementPlugin } from "./task-management.ts";
+import { coreInternalPlugin } from "@mux/core/internal-plugin";
+import { taskTools } from "./task-management.ts";
+import { chatTools } from "./chat-management.ts";
+import { codingAgentTools } from "./coding-agents.ts";
+import { artifactTools } from "./artifacts.ts";
+import type { InternalPlugin } from "./contract.ts";
 
-export const builtInBotPlugins = {
-  tasks: taskManagementPlugin,
-  chat: chatManagementPlugin,
-  codingAgents: codingAgentsPlugin,
-  artifacts: artifactsPlugin,
-} as const;
+export const muxCorePlugin = {
+  ...coreInternalPlugin,
+  read: {
+    ...taskTools.read,
+    ...chatTools.read,
+    ...codingAgentTools.read,
+    ...artifactTools.read,
+  },
+  write: {
+    ...taskTools.write,
+    ...chatTools.write,
+    ...codingAgentTools.write,
+    ...artifactTools.write,
+  },
+} as const satisfies InternalPlugin;
 
-// Keep existing tool IDs so stored bot configurations need no migration.
-export const builtInBotTools = {
-  ...builtInBotPlugins.tasks.read,
-  ...builtInBotPlugins.tasks.write,
-  ...builtInBotPlugins.chat.read,
-  ...builtInBotPlugins.chat.write,
-  ...builtInBotPlugins.codingAgents.read,
-  ...builtInBotPlugins.codingAgents.write,
-  ...builtInBotPlugins.artifacts.read,
-  ...builtInBotPlugins.artifacts.write,
+// Preserve the tool order and IDs used by existing bot configurations.
+export const internalPluginTools = {
+  ...taskTools.read,
+  ...taskTools.write,
+  ...chatTools.read,
+  ...chatTools.write,
+  ...codingAgentTools.read,
+  ...codingAgentTools.write,
+  ...artifactTools.read,
+  ...artifactTools.write,
 } as const;

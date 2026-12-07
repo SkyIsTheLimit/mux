@@ -1,0 +1,8 @@
+{
+  "name": "@mux/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./internal-plugin": "./src/internal-plugin.ts"
+  }
+}

@@ -1,12 +1,10 @@
 import { z } from "zod";
-import type { Plugin } from "./contract.ts";
+import type { InternalToolGroup } from "./contract.ts";
 
 const id = z.uuid();
 const text = z.string().trim().min(1).max(8000);
 
-export const codingAgentsPlugin = {
-  id: "coding-agents",
-  name: "Coding Agents",
+export const codingAgentTools = {
   read: {
     getCodingRuns: [
       "List the coding runs for a task, optionally filtered by run state.",
@@ -43,4 +41,4 @@ export const codingAgentsPlugin = {
       z.object({ runId: id }),
     ],
   },
-} as const satisfies Plugin;
+} as const satisfies InternalToolGroup;
