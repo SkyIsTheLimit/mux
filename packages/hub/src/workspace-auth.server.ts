@@ -1,8 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { username } from 'better-auth/plugins'
-import { createMiddleware } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
 import { getHubDatabase } from './db/local.server.ts'
 import {
   authAccounts,
@@ -58,7 +56,7 @@ export async function getAuth(request: Request) {
 
 export type WorkspaceAccount = { workspaceId: string; humanId: string }
 
-export async function getWorkspaceAccess(request = getRequest()) {
+export async function getWorkspaceAccess(request: Request) {
   const hub = await getAuth(request)
   if (!hub) return { status: 503 } as const
   const session = await hub.auth.api.getSession({ headers: request.headers })
@@ -84,21 +82,3 @@ export async function getWorkspaceAccess(request = getRequest()) {
     } satisfies WorkspaceAccount,
   } as const
 }
-
-export const requireWorkspaceAccount = createMiddleware().server(
-  async ({ request, next }) => {
-    const access = await getWorkspaceAccess(request)
-    if (access.status !== 200)
-      return Response.json(
-        { error: 'Sign in to access Mux.' },
-        { status: access.status },
-      )
-    const expected = request.headers.get('X-Mux-Workspace')
-    if (expected && expected !== access.account.workspaceId)
-      return Response.json(
-        { error: 'Reload to open the selected workspace.' },
-        { status: 409 },
-      )
-    return next({ context: { account: access.account } })
-  },
-)

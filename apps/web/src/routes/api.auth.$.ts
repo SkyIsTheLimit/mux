@@ -1,10 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { getAuth } from '@/server/workspace-auth.server'
+import { forwardHub } from '@/server/hub-client'
 
-async function handle({ request }: { request: Request }) {
-  const hub = await getAuth(request)
-  return hub ? hub.auth.handler(request) : new Response(null, { status: 503 })
-}
+const handle = ({ request }: { request: Request }) => forwardHub(request)
 
 export const Route = createFileRoute('/api/auth/$')({
   server: { handlers: { GET: handle, POST: handle } },

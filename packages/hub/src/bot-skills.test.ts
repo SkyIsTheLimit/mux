@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { listBotSkills, loadBotSkills } from "./bot-skills.ts";
-import type { BotToolActions } from "./tools.ts";
+import { listBotSkills, loadBotSkills } from "@mux/bot-runtime";
+import type { BotToolActions } from "@mux/bot-runtime";
 
 test("required skills, opt-in scopes, and per-run Markdown snapshots", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "mux-skills-"));
@@ -68,7 +68,7 @@ test("the model reads enabled skills on demand and event guidance does not chang
     else process.env.MUX_HUB_STATE = previous;
     await rm(root, { recursive: true, force: true });
   });
-  const { createOrchestrator } = await import("./index.ts");
+  const { createOrchestrator } = await import("@mux/bot-runtime");
   const { MastraLanguageModelV2Mock, simulateReadableStream } =
     await import("@mastra/core/test-utils/llm-mock");
   let call = 0;
@@ -143,7 +143,10 @@ test("the model reads enabled skills on demand and event guidance does not chang
   });
   const botId = "test-mux";
   const skills = await loadBotSkills(botId, "mux", []);
-  const reply = createOrchestrator(model, "Fixture bot.", botId, { toolIds: ["updateTask"], reasoning: null });
+  const reply = createOrchestrator(model, "Fixture bot.", botId, {
+    reasoning: null,
+    toolIds: ["updateTask"],
+  });
   for (const event of [false, true]) {
     const result = await reply({
       runId: crypto.randomUUID(),

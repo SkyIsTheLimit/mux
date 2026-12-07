@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { createMockModel } from "@mastra/core/test-utils/llm-mock";
-import { createOrchestrator } from "./index.ts";
+import { createOrchestrator } from "@mux/bot-runtime";
 
 test("a provider stream error rejects the bot run instead of returning an empty reply", async (t) => {
   const state = await mkdtemp(join(tmpdir(), "mux-bot-error-"));
@@ -176,7 +176,7 @@ test("a native Mux bot run executes an explicit coding-run tool and returns its 
     project: "Fixture",
     messages: [{ role: "user", content: "Start the chosen task." }],
     signal: AbortSignal.timeout(15000),
-    tools: actions as import("./tools.ts").BotToolActions,
+    tools: actions as import("@mux/bot-runtime").BotToolActions,
   });
   assert.deepEqual(deliveries, [taskId]);
   assert.equal(result.message, "Queued.");

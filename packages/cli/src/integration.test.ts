@@ -11,14 +11,15 @@ import {
 } from "node:fs/promises";
 import { createServer, request as forwardHttp } from "node:http";
 import { createServer as createProxy } from "node:https";
-import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { text } from "node:stream/consumers";
+import { connect } from "node:net";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
+import { promisify } from "node:util";
 import { codingModelCatalog, machine, run } from "@mux/protocol";
 
 async function until<T>(read: () => T | Promise<T>, reason: string) {
@@ -71,14 +72,19 @@ test(
           const codingCompletion = payload.includes("A coding run completed.");
           if (!codingCompletion && payload.includes("Use the quick plan"))
             sawSteer = true;
-          else if (!codingCompletion && payload.includes("Plan while offline")) {
+          else if (
+            !codingCompletion &&
+            payload.includes("Plan while offline")
+          ) {
             waitingForSteer = true;
             // Keep the first model request inside the steering window.
             await delay(2500);
             if (res.destroyed) return;
           }
           const wantsRun = Boolean(
-            !codingCompletion && taskToSubmit && payload.includes("Start the fixture task"),
+            !codingCompletion &&
+            taskToSubmit &&
+            payload.includes("Start the fixture task"),
           );
           const toolCall =
             wantsRun && !payload.includes("function_call_output");
@@ -377,11 +383,53 @@ test(
           "fixture_owner\nfixture-password\nfixture-password\n\n\n",
         );
     assert.ok(initial.includes(origin));
+    const supervisorPid = /PID (\d+)/.exec(initial)?.[1];
+    assert.ok(supervisorPid);
+    async function childPid(supervisor: string, entry: string) {
+      const { stdout } = await promisify(execFile)("ps", [
+        "-axo",
+        "pid=,ppid=,command=",
+      ]);
+      const child = stdout
+        .split("\n")
+        .map((line) => line.trim().split(/\s+/))
+        .find(
+          ([, parent, ...command]) =>
+            parent === supervisor &&
+            command.some((part) => part.endsWith(entry)),
+        );
+      assert.ok(
+        child,
+        `The CLI did not launch ${entry} as a separate process.`,
+      );
+      return Number(child[0]);
+    }
+
+    const hubEntry = "/packages/hub/src/daemon.ts";
+    await childPid(supervisorPid, hubEntry);
+    const webPid = await childPid(
+      supervisorPid,
+      dev ? "/vite/bin/vite.js" : "/.output/server/index.mjs",
+    );
+    process.kill(webPid, "SIGTERM");
+    const waitForHubStop = () =>
+      until(
+        async () =>
+          (await mux("hub", ["hub", "status"])).includes("hub is stopped"),
+        "The CLI still reports running after a child stopped.",
+      );
+    await waitForHubStop();
+    const recovery = await startHub();
+    const newSupervisorPid = /PID (\d+)/.exec(recovery)?.[1];
+    assert.ok(newSupervisorPid);
+    assert.notEqual(newSupervisorPid, supervisorPid);
+    process.kill(await childPid(newSupervisorPid, hubEntry), "SIGTERM");
+    await waitForHubStop();
+    await startHub();
     assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
     const overview = await mux("hub", []);
     assert.match(overview, /Hub: installed \(running\)/);
     assert.ok(overview.includes(origin));
-    assert.ok(overview.includes("http://127.0.0.1:" + port));
     assert.match(overview, /Connected Satellites: none/);
     assert.equal((await fetch(origin + "/api/machine")).status, 401);
     const publicRegistration = await fetch(origin + "/api/auth/sign-up/email", {
@@ -406,6 +454,7 @@ test(
       assert.match(css.headers.get("content-type") ?? "", /^text\/css/);
       await css.arrayBuffer();
     }
+    assert.equal((await fetch(origin + "/internal/satellites")).status, 404);
     assert.equal(
       (await fetch(origin + "/api/satellite/install/install.sh")).status,
       401,
@@ -450,7 +499,9 @@ test(
     const auth = { cookie, origin, "Content-Type": "application/json" };
     const workspacePage = await fetch(origin + "/", { headers: auth });
     assert.equal(workspacePage.status, 200);
-    if (dev) assert.match(await workspacePage.text(), /Dev Workspace/);
+    const workspaceHtml = await workspacePage.text();
+    assert.doesNotMatch(workspaceHtml, /Sign in to Mux/);
+    if (dev) assert.match(workspaceHtml, /Dev Workspace/);
     const workspace = () =>
       fetch(origin + "/api/machine", { headers: auth })
         .then((result) => result.json())
@@ -528,10 +579,9 @@ test(
     const invite = await mux("hub", ["satellite", "invite"]);
     const code = /\/invite#([\w-]{43})/.exec(invite)?.[1];
     assert.ok(code);
-    assert.match(
-      await (await fetch(origin + "/invite")).text(),
-      /Set up a Mux Satellite/,
-    );
+    assert.ok(invite.includes(origin));
+    const invitePage = await (await fetch(origin + "/invite")).text();
+    assert.match(invitePage, /Set up a Mux Satellite/);
     const bearer = { authorization: "Bearer " + code };
     const installer = await fetch(
       origin + "/api/satellite/install/install.sh",
@@ -553,11 +603,11 @@ test(
       ),
     );
     for (const source of [
-      "packages/cli/src/report-run.ts",
+      "packages/satellite/src/report-run.ts",
       "packages/cli/src/satellite-commands.ts",
-      "packages/machine-gateway/src/runs/state.ts",
-      "packages/machine-gateway/src/runs/artifacts.ts",
-      "packages/machine-gateway/src/projects/git.ts",
+      "packages/satellite/src/runs/state.ts",
+      "packages/satellite/src/runs/artifacts.ts",
+      "packages/satellite/src/projects/git.ts",
     ])
       assert.ok(contents.split("\n").includes(source), source);
     assert.doesNotMatch(contents, /\.test\.ts|\.env(?:$|\.)/m);
@@ -581,7 +631,10 @@ test(
       ),
       /Satellite connected/,
     );
-    assert.match(await mux("hub", []), /Connected Satellites:\s+- Fixture Satellite/);
+    assert.match(
+      await mux("hub", []),
+      /Connected Satellites:\s+- Fixture Satellite/,
+    );
     await assertRestarted("satellite");
     await until(async () => {
       const overview = await mux("hub", []);
@@ -604,7 +657,9 @@ test(
       async () => (await workspace()).projectId,
       "The Satellite project did not register.",
     );
-    const target = (await workspace()).machines?.find((machine) => machine.online);
+    const target = (await workspace()).machines?.find(
+      (machine) => machine.online,
+    );
     assert.ok(target);
     const workerId = crypto.randomUUID();
     const custom = await submit("workers/custom", {
@@ -616,14 +671,26 @@ test(
     });
     assert.equal(custom.status, 201, await custom.clone().text());
     assert.equal((await custom.json()).satelliteName, "Fixture Satellite");
-    const satelliteState = join(root, dev ? "dev-state" : "satellite-state", "satellite");
+    const satelliteState = join(
+      root,
+      dev ? "dev-state" : "satellite-state",
+      "satellite",
+    );
     assert.equal(
-      await readFile(join(satelliteState, "workers", "custom", workerId, "AGENTS.md"), "utf8"),
+      await readFile(
+        join(satelliteState, "workers", "custom", workerId, "AGENTS.md"),
+        "utf8",
+      ),
       "Collect the result.",
     );
-    const catalog = await fetch(origin + "/api/machine/workers/custom", { headers: auth });
+    const catalog = await fetch(origin + "/api/machine/workers/custom", {
+      headers: auth,
+    });
     assert.equal(catalog.status, 200);
-    assert.deepEqual((await catalog.json()).workers.map((worker: { id: string }) => worker.id), [workerId]);
+    assert.deepEqual(
+      (await catalog.json()).workers.map((worker: { id: string }) => worker.id),
+      [workerId],
+    );
     await mux("satellite", ["satellite", "stop"]);
     await until(
       async () => !(await workspace()).online,
@@ -653,7 +720,9 @@ test(
     assert.equal(started, 0);
     await until(
       () =>
-        eventLines.some((line) => line.includes('"topic":"codingRuns.all.create"')),
+        eventLines.some((line) =>
+          line.includes('"topic":"codingRuns.all.create"'),
+        ),
       "The event CLI did not receive the coding run.",
     );
     const hubEvents = eventLines.map((line) => JSON.parse(line));
@@ -676,7 +745,10 @@ test(
           event.scopedTopic === `chats.${event.payload.chatId}.messageReceived`,
       ),
     );
-    assert.doesNotMatch(eventLines.join("\n"), /Plan while offline|fixture-key/);
+    assert.doesNotMatch(
+      eventLines.join("\n"),
+      /Plan while offline|fixture-key/,
+    );
     await stopHub();
     assert.deepEqual(await eventExit, [0, null]);
     await startHub();
@@ -716,7 +788,11 @@ test(
     }, "The Hub did not receive the Pi result.");
     assert.equal(finished.status, "completed", JSON.stringify(finished));
     assert.match(finished.result, /Pi fixture finished/);
-    assert.ok(finished.events.includes("Coding agent started on the selected Satellite"));
+    assert.ok(
+      finished.events.includes(
+        "Coding agent started on the selected Satellite",
+      ),
+    );
     assert.equal(started, 1);
     assert.equal(
       (await readFile(join(project, "attempts.txt"), "utf8")).trim(),
@@ -728,7 +804,8 @@ test(
     );
     const state = await until(async () => {
       const snapshot = await workspace();
-      return snapshot.chat?.messages.at(-1)?.content === "The coding agent finished the fixture."
+      return snapshot.chat?.messages.at(-1)?.content ===
+        "The coding agent finished the fixture."
         ? snapshot
         : undefined;
     }, "The bot did not respond to the coding completion.");
@@ -772,14 +849,20 @@ test(
     const rawSession = await until(async () => {
       const response = await fetch(rawSessionUrl + "0", { headers: auth });
       assert.equal(response.status, 200);
-      return (await response.json()) as { text: string; next: number | null } | null;
+      return (await response.json()) as {
+        text: string;
+        next: number | null;
+      } | null;
     }, "The Hub did not proxy the full Satellite session.");
     let rawText = rawSession.text;
     let next = rawSession.next;
     while (next !== null) {
       const response = await fetch(rawSessionUrl + next, { headers: auth });
       assert.equal(response.status, 200);
-      const page = (await response.json()) as { text: string; next: number | null };
+      const page = (await response.json()) as {
+        text: string;
+        next: number | null;
+      };
       rawText += page.text;
       next = page.next;
     }
@@ -835,7 +918,10 @@ test(
       return run.parse(await response.json()).status === "stopped";
     }, "The Satellite did not report Stop.");
     await mux("satellite", ["satellite", "stop"]);
-    await until(async () => !(await workspace()).online, "The Satellite did not go offline.");
+    await until(
+      async () => !(await workspace()).online,
+      "The Satellite did not go offline.",
+    );
     const unavailable = await fetch(rawSessionUrl + "0", { headers: auth });
     assert.equal(unavailable.status, 503);
     assert.match(await unavailable.text(), /Satellite is offline/);

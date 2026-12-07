@@ -10,5 +10,8 @@ dist/
 .mux/
 .mux-dev/
 
+.output/
+.nitro/
+
 # Local Mastra Studio build
 /packages/bot-runtime/.mastra/

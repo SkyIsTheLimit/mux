@@ -151,10 +151,14 @@ export async function startProcess(role: Role) {
 
 export async function manageProcess(
   role: Role,
-  start: (directory: string) => Promise<{
+  start: (
+    directory: string,
+    signal: AbortSignal,
+  ) => Promise<{
     status: () => string
     stop: () => Promise<void>
     connectedSatellites?: () => Promise<string[]>
+    exited?: Promise<unknown>
   }>,
   watched = false,
 ) {
@@ -165,7 +169,11 @@ export async function manageProcess(
   lock.exec('BEGIN IMMEDIATE')
   const socketPath = join(directory, 'control.sock')
   rmSync(socketPath, { force: true })
-  const service = await start(directory)
+  const startup = new AbortController()
+  const abortStartup = () => startup.abort()
+  process.once('SIGTERM', abortStartup)
+  process.once('SIGINT', abortStartup)
+  const service = await start(directory, startup.signal)
   let stopping: Promise<void> | undefined
   let stopRequested = false
   const eventStreams = role === 'hub' ? createHubEventStreams() : undefined
@@ -214,6 +222,20 @@ export async function manageProcess(
   }
   server.listen(socketPath)
   await once(server, 'listening')
+  process.removeListener('SIGTERM', abortStartup)
+  process.removeListener('SIGINT', abortStartup)
   process.once('SIGTERM', () => void stop())
   process.once('SIGINT', () => void stop())
+  if (startup.signal.aborted) {
+    await stop()
+    throw startup.signal.reason
+  }
+  const onChildExit = () => {
+    if (stopping) return
+    console.error(
+      'A Hub process exited unexpectedly. Run mux hub start to recover.',
+    )
+    void stop()
+  }
+  void service.exited?.then(onChildExit, onChildExit)
 }
