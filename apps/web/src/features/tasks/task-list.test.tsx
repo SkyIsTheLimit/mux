@@ -47,18 +47,29 @@ describe('TaskList groups', () => {
 
     expect(screen.queryByRole('button', { name: 'Edit Done' })).toBeNull()
 
-    for (const name of ['Backlog', 'In Progress', 'Blocked', 'Completed']) {
+    for (const name of [
+      'To do',
+      'In progress',
+      'Completed',
+      'Stopped',
+      'Failed',
+      'Interrupted',
+    ]) {
       const expanded = name !== 'Completed'
       const heading = screen.getByRole('heading', { name })
       const header = within(heading).getByRole<HTMLButtonElement>('button', {
         name,
         expanded,
       })
-      const panel = document.getElementById(
-        header.getAttribute('aria-controls')!,
+      const group = screen.getByRole('region', { name })
+      const panel = group.querySelector<HTMLElement>(
+        '[data-slot="collapsible-content"]',
       )
 
       expect(panel?.hidden).toBe(!expanded)
+      if (expanded) expect(header.getAttribute('aria-controls')).toBe(panel?.id)
+      expect(header.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+      expect(header.querySelector('.text-label')).not.toBeNull()
       header.focus()
       expect(document.activeElement).toBe(header)
       fireEvent.click(header)
@@ -70,7 +81,7 @@ describe('TaskList groups', () => {
     expect(screen.getByRole('button', { name: 'Edit Done' })).toBeDefined()
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Backlog', expanded: false }),
+      screen.getByRole('button', { name: 'To do', expanded: false }),
     )
     expect(
       screen.getByRole('button', { name: `Edit ${task.title}` }),
@@ -90,15 +101,22 @@ describe('TaskList rows', () => {
     const workspace = screen.getByText(`${project.name} · feature-long`)
     const details = title.parentElement!
     const metadata = time.parentElement!
+    const play = screen.getByRole('button', { name: 'Build' })
     const row = screen.getByRole('listitem')
 
     expect(row.querySelector('[data-slot="card"]')).toBeNull()
     expect(row.classList.contains('w-full')).toBe(true)
     expect(details.parentElement).toBe(row)
     expect(row.lastElementChild).toBe(metadata)
-    expect(Array.from(details.children)).toEqual([title])
+    const icon = screen.getByRole('img', { name: 'To do' })
+    expect(Array.from(details.children)).toEqual([icon, title])
     expect(title.classList.contains('truncate')).toBe(true)
-    expect(Array.from(metadata.children)).toEqual([time, workspace])
+    expect(Array.from(metadata.children)).toEqual([
+      time,
+      workspace,
+      play.parentElement,
+    ])
+    expect(icon.classList.contains('text-label')).toBe(true)
     expect(metadata.classList.contains('flex-col')).toBe(false)
     expect(metadata.classList.contains('text-right')).toBe(true)
     expect(time.getAttribute('datetime')).toBe(
@@ -131,29 +149,43 @@ describe('TaskList rows', () => {
         status: 'failed',
         updatedAt: 2,
       },
+      {
+        ...task,
+        id: 'second-stopped',
+        title: 'Second stopped',
+        status: 'stopped',
+      },
       task,
     ])
 
     expect(
       screen.getAllByRole('heading').map((heading) => heading.textContent),
-    ).toEqual(['Backlog', 'In Progress', 'Blocked', 'Completed'])
-    const blocked = within(screen.getByRole('region', { name: 'Blocked' }))
+    ).toEqual([
+      'To do',
+      'In progress',
+      'Completed',
+      'Stopped',
+      'Failed',
+      'Interrupted',
+    ])
+    const stopped = within(screen.getByRole('region', { name: 'Stopped' }))
     expect(
-      blocked
+      stopped
         .getAllByRole('button', { name: /^Edit / })
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Edit Stopped', 'Edit Failed'])
+    ).toEqual(['Edit Stopped', 'Edit Second stopped'])
   })
 
-  it('omits the leading slot only for completed rows in a mixed list', () => {
+  it('aligns titles and puts controls last for every status', () => {
     const cases: [Task['status'], string, string][] = [
-      ['todo', 'Backlog', 'Backlog'],
-      ['queued', 'In Progress', 'Queued'],
-      ['running', 'In Progress', 'In progress'],
+      ['todo', 'To do', 'To do'],
+      ['queued', 'In progress', 'Queued'],
+      ['running', 'In progress', 'In progress'],
+      ['in_progress', 'In progress', 'In progress'],
       ['completed', 'Completed', 'Completed'],
-      ['stopped', 'Blocked', 'Stopped'],
-      ['failed', 'Blocked', 'Failed'],
-      ['interrupted', 'Blocked', 'Interrupted'],
+      ['stopped', 'Stopped', 'Stopped'],
+      ['failed', 'Failed', 'Failed'],
+      ['interrupted', 'Interrupted', 'Interrupted'],
     ]
     renderList(
       cases.map(([status]) => ({
@@ -176,30 +208,27 @@ describe('TaskList rows', () => {
       const details = row.getByText(`Task ${status}`).parentElement!
 
       expect(row.queryByText(label)).toBeNull()
-      if (status === 'completed') {
-        expect(edit.nextElementSibling).toBe(details)
+      expect(edit.nextElementSibling).toBe(details)
+      const metadata = item.lastElementChild!
+      if (status === 'completed' || status === 'todo') {
         expect(row.queryByRole('status')).toBeNull()
         continue
       }
 
-      const slot = details.previousElementSibling!
-      expect(slot).toBe(edit.nextElementSibling)
-      expect(slot.classList.contains('w-12')).toBe(true)
-      expect(slot.classList.contains('shrink-0')).toBe(true)
+      const action = metadata.lastElementChild
       if (status === 'running') {
         const spinner = row.getByRole('status', {
           name: 'Pi is working on this task',
         })
-        expect(spinner.parentElement).toBe(slot)
+        expect(spinner.parentElement).toBe(action)
       } else if (status === 'queued') {
         expect(row.getByRole('status', { name: 'Queued' }).parentElement).toBe(
-          slot,
+          action,
         )
         expect(row.queryByRole('button', { name: 'Build' })).toBeNull()
       } else {
         const retry = row.queryByRole('button', { name: 'Retry' })
-        if (group === 'Blocked') expect(retry?.parentElement).toBe(slot)
-        else expect(slot.childNodes).toHaveLength(0)
+        expect(retry?.parentElement).toBe(action)
         expect(row.queryByRole('status')).toBeNull()
       }
     }
@@ -215,10 +244,12 @@ describe('TaskList rows', () => {
     fireEvent.click(screen.getByRole('button', { name: `Edit ${task.title}` }))
     const build = screen.getByRole('button', { name: 'Build' })
     const retry = screen.getByRole('button', { name: 'Retry' })
-    expect(build.parentElement?.nextElementSibling?.textContent).toBe(
-      task.title,
+    expect(build.parentElement?.previousElementSibling?.textContent).toBe(
+      `${project.name} · feature-long`,
     )
-    expect(retry.parentElement?.nextElementSibling?.textContent).toBe('Failed')
+    expect(retry.parentElement?.previousElementSibling?.textContent).toBe(
+      `${project.name} · feature-long`,
+    )
     fireEvent.click(build)
     fireEvent.click(retry)
 

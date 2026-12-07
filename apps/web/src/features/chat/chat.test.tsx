@@ -161,3 +161,23 @@ it('quotes an older prompt only and lets either bot reply jump to that prompt', 
     prompt.id,
   )
 })
+
+it('constrains long quoted links without removing the full text', () => {
+  const link = 'https://example.test/' + 'x'.repeat(600)
+  render(
+    <Chat
+      messages={[
+        { ...prompt, content: link },
+        { ...prompt, id: 'later', content: 'Later prompt' },
+        { ...reply, replyToMessageId: prompt.id },
+      ]}
+    />,
+  )
+  const preview = screen.getByRole('button', {
+    name: /Jump to replied-to message/,
+  })
+  expect(preview.parentElement?.classList.contains('max-w-full')).toBe(true)
+  expect(preview.classList.contains('max-w-full')).toBe(true)
+  const snippet = within(preview).getByText(link)
+  expect(snippet.classList.contains('truncate')).toBe(true)
+})

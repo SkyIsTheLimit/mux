@@ -138,7 +138,7 @@ export async function serveSatellite(directory: string) {
     const input = satelliteRequest.parse(JSON.parse(data));
     const path = input.path;
     if (
-      !/^\/(?:folders(?:\?[^#]*)?|projects|git|workers\/custom|runs(?:\/models|\/[\da-f-]{36}\/(?:control|session|artifacts\/[\da-f-]{36}))?)?$/.test(
+      !/^\/(?:folders(?:\?[^#]*)?|projects|git|workers\/custom|runs(?:\/[\da-f-]{36}\/(?:models|control|session|artifacts\/[\da-f-]{36}))?)?$/.test(
         path,
       )
     ) {

@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import type { Task } from '@mux/protocol'
+import { getTaskDisplayStatus } from './use-task-groups'
 import type { TaskViewProps } from './use-task-groups'
 import { formatUpdatedAt } from './task-time'
 
@@ -44,6 +45,14 @@ export function TaskItem({
   const hasProject = task.projectName !== ''
   const isKanban = layout === 'kanban'
   const runStatus = task.runStatus ?? task.status
+  const { icon: StatusIcon, label: statusLabel } =
+    getTaskDisplayStatus(task) ?? {}
+  const isToDo = runStatus === 'todo'
+  const buildButtonProps = {
+    variant: isToDo ? 'ghost' : 'outline',
+    size: isToDo ? 'icon-xs' : 'icon',
+    className: isKanban && !isToDo ? 'mx-2' : undefined,
+  } as const
   const targets =
     project?.worktrees?.filter(({ online }) => online === true) ?? []
   const buildLabel = task.status === 'todo' ? 'Build' : 'Retry'
@@ -64,11 +73,9 @@ export function TaskItem({
         <DropdownMenuTrigger
           render={
             <Button
-              variant="outline"
-              size="icon"
+              {...buildButtonProps}
               aria-label={buildLabel}
               disabled={busy}
-              className={`mx-2 ${isKanban ? '' : 'pointer-events-auto'}`}
             >
               {buildIcon}
             </Button>
@@ -88,10 +95,8 @@ export function TaskItem({
       </DropdownMenu>
     ) : task.status !== 'completed' ? (
       <Button
-        variant="outline"
-        size="icon"
+        {...buildButtonProps}
         aria-label={buildLabel}
-        className={`mx-2 ${isKanban ? '' : 'pointer-events-auto'}`}
         disabled={busy || task.satelliteOnline !== true}
         onClick={() => {
           void onBuild(task.id)
@@ -122,31 +127,48 @@ export function TaskItem({
     </time>
   )
 
+  const statusAndTime = (
+    <span className="flex shrink-0 items-center gap-1">
+      {StatusIcon && (
+        <StatusIcon aria-hidden="true" className="size-3 text-label" />
+      )}
+      {updateTime}
+    </span>
+  )
+  const metadataAction = (!isKanban || isToDo) && action && (
+    <span
+      className={`pointer-events-auto inline-flex shrink-0 ${isKanban && !task.projectName ? 'ml-auto' : ''}`}
+    >
+      {action}
+    </span>
+  )
+
   if (!isKanban) {
     return (
       <li className="relative flex w-full min-w-0 items-center gap-0 border-b-0 py-1">
         {editButton}
-        {runStatus !== 'completed' && (
-          <div className="pointer-events-none relative flex w-12 shrink-0 justify-center">
-            {action}
-          </div>
-        )}
-        <div className="pointer-events-none relative min-w-0 flex-1">
+        <div className="pointer-events-none relative flex min-w-0 flex-1 items-center gap-2">
+          {StatusIcon && (
+            <StatusIcon
+              role="img"
+              aria-label={statusLabel}
+              className="size-3 shrink-0 text-label"
+            />
+          )}
           <div className="truncate font-heading text-sm leading-snug font-medium text-foreground/75">
             {title}
           </div>
         </div>
-        {(updatedAt || hasProject) && (
-          <div className="pointer-events-none relative flex gap-2 text-right text-xs text-muted-foreground">
-            {updateTime}
-            {hasProject && (
-              <span className="truncate text-muted-foreground/75">
-                {task.projectName}
-                {worktreeName && ` · ${worktreeName}`}
-              </span>
-            )}
-          </div>
-        )}
+        <div className="pointer-events-none relative flex min-w-0 items-center gap-2 text-right text-xs text-muted-foreground">
+          {updateTime}
+          {hasProject && (
+            <span className="truncate text-muted-foreground/75">
+              {task.projectName}
+              {worktreeName && ` · ${worktreeName}`}
+            </span>
+          )}
+          {metadataAction}
+        </div>
       </li>
     )
   }
@@ -164,16 +186,17 @@ export function TaskItem({
           <CardDescription className="relative min-w-0 truncate">
             {task.content}
           </CardDescription>
-          <div className="relative col-span-full flex min-h-4 min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
-            {updateTime}
+          <div className="relative col-span-full flex min-h-4 min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            {statusAndTime}
             {task.projectName && (
               <span className="ml-auto min-w-0 wrap-anywhere text-right">
                 {task.projectName}
                 {shortWorktreeName && ` · ${shortWorktreeName}`}
               </span>
             )}
+            {metadataAction}
           </div>
-          {action && (
+          {!isToDo && action && (
             <CardAction className="pointer-events-auto relative flex flex-col items-end gap-1">
               {action}
             </CardAction>

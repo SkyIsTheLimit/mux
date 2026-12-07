@@ -8,6 +8,7 @@ export function SendButton() {
   return (
     <InputGroupButton
       type="submit"
+      className="rounded-full"
       variant="default"
       size="icon-sm"
       aria-label="Send"

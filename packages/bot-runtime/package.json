@@ -11,6 +11,10 @@
     "zod": "^4.0.0"
   },
   "scripts": {
-    "test": "node --test src/*.test.ts"
+    "test": "node --test src/*.test.ts",
+    "studio": "node studio/start.ts"
+  },
+  "devDependencies": {
+    "mastra": "1.41.0"
   }
 }

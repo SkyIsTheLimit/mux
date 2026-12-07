@@ -2,17 +2,17 @@ import { Alert, AlertTitle } from '@/components/ui/alert'
 import { PromptComposer, SendButton } from '@/features/prompt-composer'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { ActivityWindow } from './activity-window'
+import { ActivityWindow } from '../activity-window'
 import { Button } from '@/components/ui/button'
 import { CircleAlertIcon } from 'lucide-react'
-import { CodingRunComposerControls } from './coding-run-composer-controls'
-import { CodingRunModelSelector } from './coding-run-model-selector'
-import type { CodingRunPromptAction } from './coding-run-composer-controls'
+import { CodingRunComposerControls } from './run-composer-controls'
+import { CodingRunModelSelector } from './run-model-selector'
+import type { CodingRunPromptAction } from './run-composer-controls'
 import type { Control } from '@mux/protocol'
-import { CodingAgentRunActivity } from './coding-agent-run-activity'
+import { CodingAgentRunActivity } from './agent-run-activity'
 import { Spinner } from '@/components/ui/spinner'
 import { run as runSchema } from '@mux/protocol'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 
 export function RunActivity({
@@ -24,6 +24,7 @@ export function RunActivity({
   busy: boolean
   onControl: (id: string, command: Control) => Promise<boolean>
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null)
   const [continuing, setContinuing] = useState(false)
   const [submittedFrom, setSubmittedFrom] = useState<string | null>()
   const [action, setAction] = useState<CodingRunPromptAction>('followUp')
@@ -168,11 +169,15 @@ export function RunActivity({
       aria-label="Run activity"
       className="flex flex-col gap-3 border-t pt-1"
     >
-      <ActivityWindow label="Coding run session" controls={controls}>
+      <ActivityWindow
+        label="Coding run session"
+        controls={controls}
+        scrollRef={scrollRef}
+      >
         {run.status === 'queued' && run.deliveryStatus === 'pending' && (
           <span className="sr-only">Waiting for Satellite</span>
         )}
-        <CodingAgentRunActivity run={run} />
+        <CodingAgentRunActivity run={run} scrollRef={scrollRef} />
       </ActivityWindow>
     </section>
   )

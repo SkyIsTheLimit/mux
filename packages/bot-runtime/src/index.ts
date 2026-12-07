@@ -4,6 +4,7 @@ import type { BotSkillSnapshot } from "./bot-skills.ts";
 import type { Agent, AgentMessageInput, ToolsetsInput } from "@mastra/core/agent";
 import { muxInstructions } from "./bot-files.ts";
 export { listBotSkills, loadBotSkills } from "./bot-skills.ts";
+export { readBotRunTrace } from "./trace.ts";
 export { readBotInstructions, saveBotInstructions } from "./bot-files.ts";
 
 type ImageAttachment = { mimeType: string; base64: string };
@@ -129,6 +130,7 @@ export function createOrchestrator(
       if (result.action !== "wake")
         throw new Error("Mux could not open the bot run.");
       await result.output.consumeStream();
+      if (result.output.error) throw result.output.error;
       const message = (await result.output.text).trim().slice(0, 8000);
       signal.throwIfAborted();
       return { message };

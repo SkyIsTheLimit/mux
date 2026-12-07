@@ -12,3 +12,6 @@ dist/
 
 .output/
 .nitro/
+
+# Local Mastra Studio build
+/packages/bot-runtime/.mastra/

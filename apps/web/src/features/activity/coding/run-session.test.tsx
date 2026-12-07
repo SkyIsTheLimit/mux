@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { ActivityWindow } from './activity-window'
+import { ActivityWindow } from '../activity-window'
 import { RunSession } from './run-session'
 
 it('shows the full recorded session, preserving the event order', () => {

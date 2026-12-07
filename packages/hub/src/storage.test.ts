@@ -8,6 +8,40 @@ import { test } from "node:test";
 import { createMockModel } from "@mastra/core/test-utils/llm-mock";
 import { createOrchestrator } from "@mux/bot-runtime";
 
+test("a provider stream error rejects the bot run instead of returning an empty reply", async (t) => {
+  const state = await mkdtemp(join(tmpdir(), "mux-bot-error-"));
+  t.after(() => rm(state, { recursive: true, force: true }));
+  const previous = process.env.MUX_HUB_STATE;
+  process.env.MUX_HUB_STATE = state;
+  t.after(() => {
+    if (previous === undefined) delete process.env.MUX_HUB_STATE;
+    else process.env.MUX_HUB_STATE = previous;
+  });
+  const { MastraLanguageModelV2Mock, simulateReadableStream } =
+    await import("@mastra/core/test-utils/llm-mock");
+  const model = new MastraLanguageModelV2Mock({
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: [
+          { type: "error", error: new Error("Provider rejected credentials") },
+        ],
+      }),
+    }),
+  });
+  const bot = createOrchestrator(model, undefined, crypto.randomUUID());
+  await assert.rejects(
+    bot({
+      runId: crypto.randomUUID(),
+      threadId: crypto.randomUUID(),
+      project: "Fixture",
+      prompt: "Hi",
+      messages: [],
+      signal: AbortSignal.timeout(15000),
+    }),
+    /Provider rejected credentials/,
+  );
+});
+
 test("one local Mastra database persists native traces keyed by Mux bot runs", async (t) => {
   const state = await mkdtemp(join(tmpdir(), "mux-bot-"));
   t.after(() => rm(state, { recursive: true, force: true }));

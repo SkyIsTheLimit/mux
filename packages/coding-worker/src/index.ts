@@ -6,7 +6,7 @@ import type {
   WebSearch,
 } from "@mux/protocol";
 import { openCodingSession } from "./session.ts";
-export { listCodingModels, readPiSession } from "./session.ts";
+export { listCodingModels, readPiSession, readRawPiSession } from "./session.ts";
 
 export function startPi({
   folder,
