@@ -1,43 +1,16 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
+import { builtInBotTools } from "./plugins/registry.ts";
 
 const id = z.uuid();
 const text = z.string().trim().min(1).max(8000);
-const taskStatus = z.enum(["todo", "in_progress", "completed"]);
-const edit = z.object({
-  title: text.max(120),
-  description: text,
-  projectId: id.optional(),
-  worktreeId: id.optional(),
-});
 const artifact = z.object({
   filename: text.max(180),
   text: z.string().min(1).max(32000),
 });
 
 const definitions = {
-  createTask: ["Save work as a task. Does not start a coding run.", edit],
-  getTask: ["Read a workspace task by ID.", z.object({ taskId: id })],
-  updateTask: [
-    "Edit a task’s text and status, independent of coding runs.",
-    edit.partial().extend({
-      taskId: id,
-      status: taskStatus.optional(),
-      projectId: id.nullable().optional(),
-      worktreeId: id.nullable().optional(),
-    }),
-  ],
-  deleteTask: [
-    "Delete a workspace task when the user asks.",
-    z.object({ taskId: id }),
-  ],
-  searchTasks: [
-    "Find workspace tasks to reuse, optionally by query or status.",
-    z.object({
-      query: text.max(200).optional(),
-      status: taskStatus.optional(),
-    }),
-  ],
+  ...builtInBotTools,
   createArtifact: ["Publish a new text file artifact.", artifact],
   getArtifact: [
     "Read a workspace artifact and its text if available.",
@@ -59,14 +32,6 @@ const definitions = {
   getProject: [
     "Get one workspace project and its worktrees.",
     z.object({ projectId: id }),
-  ],
-  sendMessage: [
-    "Send a message to the current chat immediately.",
-    z.object({ message: text }),
-  ],
-  searchChat: [
-    "Fuzzy-search prior messages in this chat.",
-    z.object({ query: text.max(200) }),
   ],
   submitCodingRun: [
     "Explicitly submit a task linked to the correct worktree for coding now.",
@@ -142,7 +107,6 @@ export function createBotToolset(
     toolIds.filter(isToolId).map((name) => [name, tool(name)]),
   );
 }
-
 
 export function createWebSearchTool(execute: NonNullable<BotToolActions["searchWeb"]>) {
   return createTool({
