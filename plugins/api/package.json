@@ -6,12 +6,15 @@
     "./api": "./src/api.ts",
     "./runtime": "./src/runtime.ts",
     "./registry": "./src/registry.ts",
-    "./files": "./src/files.ts"
+    "./files": "./src/files.ts",
+    "./grants": "./src/grants.ts",
+    "./tool-schema": "./src/tool-schema.ts"
   },
   "scripts": {
     "test": "node --test src/*.test.ts"
   },
   "dependencies": {
+    "ajv": "^8.20.0",
     "zod": "^4.0.0"
   }
 }

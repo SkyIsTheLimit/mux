@@ -6,7 +6,7 @@ import type { InstalledPlugin } from "@mux/plugins/files";
 import { createInstalledPluginRuntime } from "@mux/plugins/runtime";
 import { muxCorePlugin } from "./registry.ts";
 
-function pluginFolder() {
+export function pluginFolder() {
   return join(
     process.env.MUX_STATE_DIR ?? (process.env.MUX_HUB_STATE
       ? dirname(process.env.MUX_HUB_STATE)

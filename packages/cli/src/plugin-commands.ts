@@ -2,6 +2,7 @@ import type { Command } from "commander";
 import { mkdir, rename, rmdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pluginId, pluginJsonSchema } from "@mux/plugins/api";
+import { revokePluginToolGrant, writePluginToolGrant } from "@mux/plugins/grants";
 import { readPlugin } from "@mux/plugins/files";
 import { stateRoot } from "./state.ts";
 
@@ -58,6 +59,28 @@ export function registerPluginCommands(program: Command) {
     await reloadPlugins();
     console.log(`Enabled ${id}. No tools have been granted.`);
   });
+  plugin.command("grant <id> <tool>")
+    .requiredOption("--bot <id>", "Bot ID")
+    .requiredOption("--access <read|write>", "Explicit tool access")
+    .description("Grant one installed tool to one bot")
+    .action(async (value: string, tool: string, { bot, access }: { bot: string; access: string }) => {
+      if (access !== "read" && access !== "write") throw new Error("Access must be read or write.");
+      const id = pluginId.parse(value);
+      const manifest = await readPlugin(join(root, id));
+      if (manifest.id !== id) throw new Error("Folder name must match the manifest ID.");
+      await writePluginToolGrant(root, bot, manifest, tool, access);
+      console.log(`Granted ${access} access to ${id}/${tool} for ${bot}.`);
+    });
+  plugin.command("revoke <id> <tool>")
+    .requiredOption("--bot <id>", "Bot ID")
+    .description("Remove one tool grant")
+    .action(async (value: string, tool: string, { bot }: { bot: string }) => {
+      const id = pluginId.parse(value);
+      const manifest = await readPlugin(join(root, id));
+      if (manifest.id !== id) throw new Error("Folder name must match the manifest ID.");
+      await revokePluginToolGrant(root, bot, manifest, tool);
+      console.log(`Revoked ${id}/${tool} for ${bot}.`);
+    });
   plugin.command("reload").description("Reload installed plugins before the next bot run").action(async () => {
     await reloadPlugins();
     console.log("The Hub will reload plugins before the next run.");

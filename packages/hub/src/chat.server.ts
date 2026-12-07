@@ -5,6 +5,8 @@ import {
 import type { Control, MessageMention, PromptImage, Run } from '@mux/protocol'
 import { createBotCoordinator } from './bot-coordinator.server.ts'
 import type { BotEventInput } from './bot-coordinator.server.ts'
+import type { InstalledPlugin } from '@mux/plugins/files'
+import { bindMcpTools } from './plugins/mcp-tools.ts'
 import { installedPlugins } from './plugins/installed.ts'
 import { botTools } from './bot-tools.server.ts'
 import { createBotRuntimeClient } from '@mux/bot-runtime/process-client'
@@ -36,6 +38,7 @@ type BotTurn = {
   signal: AbortSignal
   project?: RegisteredProject
   toolIds: readonly string[]
+  plugins: readonly InstalledPlugin[]
   latestMessageId?: string
 }
 
@@ -109,6 +112,14 @@ function createBotChatRuntime(
         )
         // A steer can reach this model turn, but cannot retarget its reply.
         let lastSent: { message: string; id: string } | undefined
+        const guard = <T>(operation: () => Promise<T>) =>
+          serial(async () => {
+            turn.signal.throwIfAborted()
+            if (active !== turn || !(await botBelongsToChat(db, botId, chatId))) {
+              throw new Error('This bot run no longer has access to the chat.')
+            }
+            return operation()
+          })
         const tools = botTools({
           db,
           identity,
@@ -116,18 +127,7 @@ function createBotChatRuntime(
           turn,
           submitRun,
           control,
-          guard: (operation) =>
-            serial(async () => {
-              turn.signal.throwIfAborted()
-              if (
-                active !== turn ||
-                !(await botBelongsToChat(db, botId, chatId))
-              )
-                throw new Error(
-                  'This bot run no longer has access to the chat.',
-                )
-              return operation()
-            }),
+          guard,
           send: async (message) => {
             const id = await history.sendBot(message, messageId)
             lastSent = { id, message }
@@ -148,7 +148,10 @@ function createBotChatRuntime(
           skills,
           ...(decideOverride
             ? { toolsets: createHubToolsets(tools, turn.toolIds) }
-            : { toolBindings: createHubToolBindings(tools, turn.toolIds) }),
+            : { toolBindings: [
+                ...createHubToolBindings(tools, turn.toolIds),
+                ...await bindMcpTools(turn.plugins, botId, turn.signal, guard),
+              ] }),
         })
         const next = await serial(async () => {
           if (active !== turn) return
@@ -215,11 +218,12 @@ function createBotChatRuntime(
     const id = crypto.randomUUID()
     const instructions = decideOverride ? '' : await readBotInstructions(botId)
     const configuration = await startBotRun(db, workspaceId, botId, id, input)
+    const plugins = await installedPlugins()
     const skills = await loadBotSkills(
       botId,
       configuration.presetKey,
       configuration.skillIds,
-      (await installedPlugins()).flatMap((plugin) => plugin.skillFiles),
+      plugins.flatMap((plugin) => plugin.skillFiles),
     ).catch(async (cause: unknown) => {
       await history.failRun(id)
       throw cause
@@ -248,6 +252,7 @@ function createBotChatRuntime(
       decide: runtime.decide,
       controller,
       toolIds: configuration.toolIds,
+      plugins,
       project,
       signal: AbortSignal.any([
         controller.signal,
