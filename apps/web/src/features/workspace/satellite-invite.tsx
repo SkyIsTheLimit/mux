@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getRouteApi } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -9,18 +10,20 @@ import {
 } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 
+const inviteRoute = getRouteApi('/invite')
+
 export function SatelliteInvite() {
+  const origin = inviteRoute.useLoaderData()
   const [command, setCommand] = useState('')
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     const code = window.location.hash.slice(1)
-    const origin = window.location.origin
-    if (/^[\w-]{43}$/.test(code)) {
-      setCommand(
-        `curl -fsS -H 'Authorization: Bearer ${code}' '${origin}/api/satellite/install/install.sh' | bash -s -- '${origin}' '${code}'`,
-      )
-    }
-  }, [])
+    if (!origin || !/^[\w-]{43}$/.test(code)) return
+    const quotedOrigin = "'" + origin.replaceAll("'", "'\\''") + "'"
+    setCommand(
+      `curl -fsS -H 'Authorization: Bearer ${code}' ${quotedOrigin}/api/satellite/install/install.sh | bash -s -- ${quotedOrigin} '${code}'`,
+    )
+  }, [origin])
   return (
     <main className="grid min-h-dvh place-items-center p-4">
       <Card className="w-full max-w-xl">

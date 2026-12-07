@@ -2,7 +2,7 @@ import type { Command } from "commander";
 import { startProcess } from "./process.ts";
 import { followHubEvents } from "./hub-events.ts";
 import { installSatellite } from "./satellite-commands.ts";
-import { openHubState } from "./hub-state.ts";
+import { openHubState, satelliteEndpoint } from "./hub-state.ts";
 import { withPrompt } from "./prompt.ts";
 
 export function registerHubCommands(hub: Command) {
@@ -18,7 +18,7 @@ export function registerHubInstall(install: Command, development: boolean) {
     .description(
       "Create the Hub owner and initial workspace, then start the Hub",
     )
-    .option("--url <origin>", "canonical browser and Satellite URL")
+    .option("--url <origin>", "canonical browser URL")
     .option("--port <port>", "Hub HTTP port", "3000")
     .option("--no-start", "initialize without starting the detached Hub")
     .action(async (options: { url?: string; port: string; start: boolean }) => {
@@ -62,7 +62,7 @@ export function registerHubInstall(install: Command, development: boolean) {
         await installSatellite(
           { start: true },
           development,
-          `http://127.0.0.1:${settings.port}`,
+          (await satelliteEndpoint(settings)).localOrigin,
         );
     });
 }

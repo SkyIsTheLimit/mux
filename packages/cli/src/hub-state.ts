@@ -22,3 +22,14 @@ export async function makeSatelliteInvite() {
   )) as typeof import("../../hub/src/satellite-pairing.server.ts");
   return createInvite();
 }
+
+export async function satelliteEndpoint(settings: {
+  port: number;
+  origin: string;
+}) {
+  const source = new URL("../../hub/src/hub-listener.ts", import.meta.url);
+  const { hubListener } = (await import(
+    source.href
+  )) as typeof import("../../hub/src/hub-listener.ts");
+  return hubListener(settings);
+}

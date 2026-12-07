@@ -11,7 +11,6 @@ import {
 } from "node:fs/promises";
 import { createServer, request as forwardHttp } from "node:http";
 import { createServer as createProxy } from "node:https";
-import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -72,14 +71,19 @@ test(
           const codingCompletion = payload.includes("A coding run completed.");
           if (!codingCompletion && payload.includes("Use the quick plan"))
             sawSteer = true;
-          else if (!codingCompletion && payload.includes("Plan while offline")) {
+          else if (
+            !codingCompletion &&
+            payload.includes("Plan while offline")
+          ) {
             waitingForSteer = true;
             // Keep the first model request inside the steering window.
             await delay(2500);
             if (res.destroyed) return;
           }
           const wantsRun = Boolean(
-            !codingCompletion && taskToSubmit && payload.includes("Start the fixture task"),
+            !codingCompletion &&
+            taskToSubmit &&
+            payload.includes("Start the fixture task"),
           );
           const toolCall =
             wantsRun && !payload.includes("function_call_output");
@@ -247,6 +251,11 @@ test(
     const portProbe = createServer().listen(0, "127.0.0.1");
     await once(portProbe, "listening");
     const port = listenPort(portProbe);
+    const hubProbe = createServer().listen(0, "127.0.0.1");
+    await once(hubProbe, "listening");
+    const hubPort = listenPort(hubProbe);
+    const hubOrigin = "http://127.0.0.1:" + hubPort;
+    await new Promise<void>((resolve) => hubProbe.close(() => resolve()));
     await new Promise<void>((resolve) => portProbe.close(() => resolve()));
     let origin = "http://127.0.0.1:" + port;
     const cert = dev ? undefined : process.env.MUX_TEST_TLS_CERT;
@@ -277,24 +286,6 @@ test(
           req.pipe(target);
         },
       ).listen(0, "127.0.0.1");
-      proxy.on("upgrade", (req, socket, head) => {
-        const target = connect(port, "127.0.0.1", () => {
-          const headers = Object.entries(req.headers).map(
-            ([name, value]) => name + ": " + value,
-          );
-          target.write(
-            "GET " +
-              req.url +
-              " HTTP/1.1\r\n" +
-              headers.join("\r\n") +
-              "\r\n\r\n",
-          );
-          target.write(head);
-          target.pipe(socket).pipe(target);
-        });
-        target.once("error", () => socket.destroy());
-        socket.once("error", () => target.destroy());
-      });
       await once(proxy, "listening");
       const address = proxy.address();
       assert.ok(address && typeof address === "object");
@@ -330,6 +321,8 @@ test(
         HOME: root,
         MUX_STATE_DIR: join(root, role + "-state"),
         MUX_ENV_FILE: envFile,
+        MUX_HUB_PORT: String(hubPort),
+        MUX_HUB_PUBLIC_URL: hubOrigin,
         MUX_DEV_STATE_DIR: join(root, "dev-state"),
         MUX_DEV_PORT: String(port),
         PI_CODING_AGENT_DIR: agent,
@@ -378,15 +371,35 @@ test(
           "fixture_owner\nfixture-password\nfixture-password\n\n\n",
         );
     assert.ok(initial.includes(origin));
-    const webPid = /PID (\d+)/.exec(initial)?.[1];
-    assert.ok(webPid);
-    const processList = await promisify(execFile)("ps", ["-axo", "ppid=,command="]);
+    const supervisorPid = /PID (\d+)/.exec(initial)?.[1];
+    assert.ok(supervisorPid);
+    const processList = await promisify(execFile)("ps", [
+      "-axo",
+      "ppid=,command=",
+    ]);
     assert.ok(
       processList.stdout.split("\n").some((line) => {
         const [parent, ...command] = line.trim().split(/\s+/);
-        return parent === webPid && command.some((part) => part.endsWith("/packages/hub/src/daemon.ts"));
+        return (
+          parent === supervisorPid &&
+          command.some((part) => part.endsWith("/packages/hub/src/daemon.ts"))
+        );
       }),
       "The Web BFF must serve requests with Hub running in a separate process.",
+    );
+    assert.ok(
+      processList.stdout.split("\n").some((line) => {
+        const [parent, ...command] = line.trim().split(/\s+/);
+        return (
+          parent === supervisorPid &&
+          command.some((part) =>
+            part.endsWith(
+              dev ? "/vite/bin/vite.js" : "/.output/server/index.mjs",
+            ),
+          )
+        );
+      }),
+      "The CLI must launch the stock Web BFF as a separate child process.",
     );
     assert.ok((await mux("hub", ["hub", "status"])).includes(origin));
     const overview = await mux("hub", []);
@@ -419,6 +432,12 @@ test(
     }
     assert.equal(
       (await fetch(origin + "/api/satellite/install/install.sh")).status,
+      404,
+    );
+    assert.equal((await fetch(hubOrigin + "/internal/satellites")).status, 404);
+    assert.equal((await fetch(hubOrigin + "/api/machine")).status, 404);
+    assert.equal(
+      (await fetch(hubOrigin + "/api/satellite/install/install.sh")).status,
       401,
     );
     const setupAgain = await mux("hub", ["install", "hub"]);
@@ -527,20 +546,20 @@ test(
     const invite = await mux("hub", ["satellite", "invite"]);
     const code = /\/invite#([\w-]{43})/.exec(invite)?.[1];
     assert.ok(code);
-    assert.match(
-      await (await fetch(origin + "/invite")).text(),
-      /Set up a Mux Satellite/,
-    );
+    assert.ok(invite.includes(hubOrigin));
+    const invitePage = await (await fetch(origin + "/invite")).text();
+    assert.match(invitePage, /Set up a Mux Satellite/);
+    assert.ok(invitePage.includes(hubOrigin));
     const bearer = { authorization: "Bearer " + code };
     const installer = await fetch(
-      origin + "/api/satellite/install/install.sh",
+      hubOrigin + "/api/satellite/install/install.sh",
       { headers: bearer },
     );
     const script = await installer.text();
     assert.match(script, /Continue|confirmation|start the Satellite/);
     assert.match(script, /index\.ts" install satellite/);
     const archive = await fetch(
-      origin + "/api/satellite/install/source.tar.gz",
+      hubOrigin + "/api/satellite/install/source.tar.gz",
       { headers: bearer },
     );
     assert.equal(archive.status, 200);
@@ -567,7 +586,7 @@ test(
           "install",
           "satellite",
           "--hub",
-          origin,
+          hubOrigin,
           "--code",
           code,
           "--name",
@@ -580,10 +599,13 @@ test(
       ),
       /Satellite connected/,
     );
-    assert.match(await mux("hub", []), /Connected Satellites:\s+- Fixture Satellite/);
+    assert.match(
+      await mux("hub", []),
+      /Connected Satellites:\s+- Fixture Satellite/,
+    );
     assert.equal(
       (
-        await fetch(origin + "/api/satellite/install/install.sh", {
+        await fetch(hubOrigin + "/api/satellite/install/install.sh", {
           headers: bearer,
         })
       ).status,
@@ -593,7 +615,9 @@ test(
       async () => (await workspace()).projectId,
       "The Satellite project did not register.",
     );
-    const target = (await workspace()).machines?.find((machine) => machine.online);
+    const target = (await workspace()).machines?.find(
+      (machine) => machine.online,
+    );
     assert.ok(target);
     const workerId = crypto.randomUUID();
     const custom = await submit("workers/custom", {
@@ -605,14 +629,26 @@ test(
     });
     assert.equal(custom.status, 201, await custom.clone().text());
     assert.equal((await custom.json()).satelliteName, "Fixture Satellite");
-    const satelliteState = join(root, dev ? "dev-state" : "satellite-state", "satellite");
+    const satelliteState = join(
+      root,
+      dev ? "dev-state" : "satellite-state",
+      "satellite",
+    );
     assert.equal(
-      await readFile(join(satelliteState, "workers", "custom", workerId, "AGENTS.md"), "utf8"),
+      await readFile(
+        join(satelliteState, "workers", "custom", workerId, "AGENTS.md"),
+        "utf8",
+      ),
       "Collect the result.",
     );
-    const catalog = await fetch(origin + "/api/machine/workers/custom", { headers: auth });
+    const catalog = await fetch(origin + "/api/machine/workers/custom", {
+      headers: auth,
+    });
     assert.equal(catalog.status, 200);
-    assert.deepEqual((await catalog.json()).workers.map((worker: { id: string }) => worker.id), [workerId]);
+    assert.deepEqual(
+      (await catalog.json()).workers.map((worker: { id: string }) => worker.id),
+      [workerId],
+    );
     await mux("satellite", ["satellite", "stop"]);
     await until(
       async () => !(await workspace()).online,
@@ -642,7 +678,9 @@ test(
     assert.equal(started, 0);
     await until(
       () =>
-        eventLines.some((line) => line.includes('"topic":"codingRuns.all.create"')),
+        eventLines.some((line) =>
+          line.includes('"topic":"codingRuns.all.create"'),
+        ),
       "The event CLI did not receive the coding run.",
     );
     const hubEvents = eventLines.map((line) => JSON.parse(line));
@@ -665,7 +703,10 @@ test(
           event.scopedTopic === `chats.${event.payload.chatId}.messageReceived`,
       ),
     );
-    assert.doesNotMatch(eventLines.join("\n"), /Plan while offline|fixture-key/);
+    assert.doesNotMatch(
+      eventLines.join("\n"),
+      /Plan while offline|fixture-key/,
+    );
     await stopHub();
     assert.deepEqual(await eventExit, [0, null]);
     await startHub();
@@ -705,7 +746,11 @@ test(
     }, "The Hub did not receive the Pi result.");
     assert.equal(finished.status, "completed", JSON.stringify(finished));
     assert.match(finished.result, /Pi fixture finished/);
-    assert.ok(finished.events.includes("Coding agent started on the selected Satellite"));
+    assert.ok(
+      finished.events.includes(
+        "Coding agent started on the selected Satellite",
+      ),
+    );
     assert.equal(started, 1);
     assert.equal(
       (await readFile(join(project, "attempts.txt"), "utf8")).trim(),
@@ -717,7 +762,8 @@ test(
     );
     const state = await until(async () => {
       const snapshot = await workspace();
-      return snapshot.chat?.messages.at(-1)?.content === "The coding agent finished the fixture."
+      return snapshot.chat?.messages.at(-1)?.content ===
+        "The coding agent finished the fixture."
         ? snapshot
         : undefined;
     }, "The bot did not respond to the coding completion.");

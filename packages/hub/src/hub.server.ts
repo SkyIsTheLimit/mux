@@ -1,19 +1,22 @@
 import { once } from 'node:events'
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
+import { hubListener } from './hub-listener.ts'
 import { readHubSettings } from './hub-config.server.ts'
 import { satelliteApi } from './satellite-api/index.ts'
 import { connectedSatelliteNames } from './satellites.server.ts'
 import { createSatelliteSocket } from './satellite-transport.server.ts'
 import { workspaceHttp } from './workspace-http.ts'
 
-export async function serveHub(port = 0, host = '127.0.0.1') {
+export async function serveHub() {
   const settings = await readHubSettings()
   if (!settings) throw new Error('Run mux install hub first.')
+  const { port, publicOrigin } = hubListener(settings)
   const app = new Hono()
-  app.route('/', satelliteApi)
-  app.route('/', workspaceHttp)
-  app.get('/internal/satellites', async (c) => c.json(await connectedSatelliteNames()))
+    .route('/', workspaceHttp)
+    .get('/internal/satellites', async (c) =>
+      c.json(await connectedSatelliteNames()),
+    )
   const satellite = createSatelliteSocket()
   const server = serve({
     fetch(request) {
@@ -25,24 +28,43 @@ export async function serveHub(port = 0, host = '127.0.0.1') {
       forwarded.search = url.search
       return app.fetch(new Request(forwarded, request))
     },
-    hostname: host,
+    hostname: '127.0.0.1',
+    port: 0,
+    overrideGlobalObjects: false,
+  })
+  const satelliteServer = serve({
+    fetch: satelliteApi.fetch,
+    hostname: process.env.MUX_HUB_HOST ?? '0.0.0.0',
     port,
     overrideGlobalObjects: false,
   })
-  server.on('upgrade', satellite.upgrade)
-  await once(server, 'listening')
+  satelliteServer.on('upgrade', satellite.upgrade)
+  try {
+    await Promise.all([
+      once(server, 'listening'),
+      once(satelliteServer, 'listening'),
+    ])
+  } catch (error) {
+    await Promise.all([closeServer(server), closeServer(satelliteServer)])
+    throw error
+  }
   const address = server.address()
-  if (!address || typeof address === 'string') throw new Error('Hub has no HTTP address.')
-  const hostname = host === '0.0.0.0' ? '127.0.0.1' : host.includes(':') ? `[${host}]` : host
+  if (!address || typeof address === 'string')
+    throw new Error('Hub has no HTTP address.')
   return {
-    origin: `http://${hostname}:${address.port}`,
+    origin: `http://127.0.0.1:${address.port}`,
+    satelliteOrigin: publicOrigin,
     webOrigin: settings.origin,
     webPort: settings.port,
     async stop() {
       satellite.disconnect()
-      const closed = new Promise<void>((resolve) => server.close(() => resolve()))
-      if ('closeAllConnections' in server) server.closeAllConnections()
-      await closed
+      await Promise.all([closeServer(server), closeServer(satelliteServer)])
     },
   }
+}
+
+function closeServer(server: ReturnType<typeof serve>) {
+  const closed = new Promise<void>((resolve) => server.close(() => resolve()))
+  if ('closeAllConnections' in server) server.closeAllConnections()
+  return closed
 }

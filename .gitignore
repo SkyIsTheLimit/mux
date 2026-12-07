@@ -9,3 +9,6 @@ dist/
 
 .mux/
 .mux-dev/
+
+.output/
+.nitro/

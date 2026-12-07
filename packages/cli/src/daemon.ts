@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { manageProcess } from './process.ts'
+import { startWebProcess } from './web-process.ts'
 import { webDirectory } from './state.ts'
 
 const role = process.argv[2]
@@ -11,20 +12,23 @@ try {
       process.env.MUX_HUB_STATE = directory
       const development = process.env.MUX_CLI_DEV === '1'
       process.env.NODE_ENV = development ? 'development' : 'production'
-      const envFile = process.env.MUX_ENV_FILE ?? fileURLToPath(new URL('.env', webDirectory))
+      const envFile =
+        process.env.MUX_ENV_FILE ?? fileURLToPath(new URL('.env', webDirectory))
       if (existsSync(envFile)) process.loadEnvFile(envFile)
       if (!development) process.env.MUX_STATE_DIR = directory
       const { startHubProcess } = await import('./hub-process.ts')
       const hub = await startHubProcess()
-      process.env.MUX_HUB_URL = hub.origin
-      process.env.MUX_WEB_ORIGIN = hub.webOrigin
       try {
-        const { startWebBff } = (await import(
-          new URL('web-bff.ts', webDirectory).href
-        )) as typeof import('../../../apps/web/web-bff.ts')
-        const web = await startWebBff(hub.webPort, development)
+        const web = await startWebProcess(
+          hub.webPort,
+          hub.webOrigin,
+          hub.origin,
+          hub.satelliteOrigin,
+          development,
+        )
         return {
-          status: () => `${development ? 'Dev Hub' : 'Hub'} running at ${hub.webOrigin} (PID ${process.pid})`,
+          status: () =>
+            `${development ? 'Dev Hub' : 'Hub'} running at ${hub.webOrigin} (PID ${process.pid})`,
           connectedSatellites: hub.connectedSatellites,
           async stop() {
             await Promise.all([web.stop(), hub.stop()])
@@ -43,7 +47,8 @@ try {
   }
   if (!watched) process.send?.({})
 } catch (error) {
-  const message = error instanceof Error ? error.message : 'Mux failed to start.'
+  const message =
+    error instanceof Error ? error.message : 'Mux failed to start.'
   console.error(message)
   if (!watched && process.send)
     process.send({ error: message }, () => process.exit(1))

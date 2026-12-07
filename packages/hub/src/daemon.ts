@@ -5,17 +5,17 @@ import { join } from 'node:path'
 import { serveHub } from './hub.server.ts'
 import { seedDevelopmentHub } from './hub-config.server.ts'
 
-process.env.MUX_HUB_STATE ??= join(process.env.MUX_STATE_DIR || join(homedir(), '.mux'), 'hub')
+process.env.MUX_HUB_STATE ??= join(
+  process.env.MUX_STATE_DIR || join(homedir(), '.mux'),
+  'hub',
+)
 
 try {
   if (process.env.MUX_CLI_DEV === '1') await seedDevelopmentHub()
-  const port = Number(process.env.MUX_HUB_PORT ?? 0)
-  if (!Number.isInteger(port) || port < 0 || port > 65535)
-    throw new Error('MUX_HUB_PORT must be between 0 and 65535.')
-  const hub = await serveHub(port, process.env.MUX_HUB_HOST)
-  const { origin, webOrigin, webPort } = hub
-  process.send?.({ origin, webOrigin, webPort })
-  if (!process.send) console.log(origin)
+  const hub = await serveHub()
+  const { origin, satelliteOrigin, webOrigin, webPort } = hub
+  process.send?.({ origin, satelliteOrigin, webOrigin, webPort })
+  if (!process.send) console.log(satelliteOrigin)
   const events = channel(hubEventsChannel)
   const publishToCli = (event: unknown) => {
     if (process.connected) process.send?.({ event }, () => {})
