@@ -7,14 +7,21 @@ import {
   maxPromptRequestBytes,
   projectId,
   runRequest,
+  runSessionFormat,
   runTranscriptOffset,
 } from "@mux/protocol";
-import { listCodingModels, readPiSession } from "@mux/coding-worker";
+import { listCodingModels, readPiSession, readRawPiSession } from "@mux/coding-worker";
 import type { createRuns } from "./service.ts";
 
-export function runRoutes(runs: ReturnType<typeof createRuns>) {
+export function runRoutes(runs: ReturnType<typeof createRuns>, model?: string) {
   return new Hono()
-    .get("/models", async (c) => c.json(await listCodingModels()))
+    .post("/:id/models", async (c) => {
+      const id = projectId.safeParse(c.req.param("id"));
+      const body = await c.req.json().catch(() => null);
+      const path = localFolderPath.safeParse(body?.path);
+      if (!id.success || !path.success || !runs.has(id.data)) return c.notFound();
+      return c.json(await listCodingModels(path.data, id.data, model));
+    })
     .post(
       "/",
       bodyLimit({ maxSize: maxPromptRequestBytes + 1024 }),
@@ -53,9 +60,17 @@ export function runRoutes(runs: ReturnType<typeof createRuns>) {
       const body = await c.req.json().catch(() => null);
       const path = localFolderPath.safeParse(body?.path);
       const offset = runTranscriptOffset.safeParse(body?.offset);
-      if (!id.success || !path.success || !offset.success || !runs.has(id.data))
+      const format = runSessionFormat.safeParse(body?.format ?? "transcript");
+      if (
+        !id.success ||
+        !path.success ||
+        !offset.success ||
+        !format.success ||
+        !runs.has(id.data)
+      )
         return c.notFound();
-      const page = await readPiSession(path.data, id.data, offset.data);
+      const readSession = format.data === "raw" ? readRawPiSession : readPiSession;
+      const page = await readSession(path.data, id.data, offset.data);
       return page ? c.json(page) : c.notFound();
     })
     .post("/:id/artifacts", bodyLimit({ maxSize: 352000 }), async (c) => {

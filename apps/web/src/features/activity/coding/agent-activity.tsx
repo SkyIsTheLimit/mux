@@ -9,7 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import type { Control, Session } from '@mux/protocol'
 
 import { RunActivity } from './run-activity'
-import { RunStatusButton } from './run-status-button'
+import { RunStatusButton } from '../run-status-button'
 
 export function CodingAgentActivity({
   entry,

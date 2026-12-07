@@ -50,6 +50,11 @@ function hasPrompt(input: z.infer<z.ZodObject<typeof promptFields>>) {
 export const prompt = z.object(promptFields).refine(hasPrompt);
 const codingModelId = z.string().max(512).regex(/^[^/\s]+\/[^\s]+$/);
 export const codingModel = z.object({ id: codingModelId, name: z.string() });
+export const codingModelCatalog = z.object({
+  defaultModel: codingModelId.nullable(),
+  models: codingModel.array(),
+});
+export type CodingModelCatalog = z.infer<typeof codingModelCatalog>;
 const controlTarget = { continuationId: z.uuid().nullable().optional() };
 export const control = z
   .discriminatedUnion("action", [
@@ -167,11 +172,25 @@ export const session = z.object({
   attachments: z.array(artifact),
 });
 export type Session = z.infer<typeof session>;
+const botRunSpan = z.object({
+  id: z.string(),
+  parentId: z.string().nullable(),
+  type: z.string(),
+  name: z.string(),
+  startedAt: z.string(),
+  endedAt: z.string().nullable(),
+  model: z.string().nullable(),
+  provider: z.string().nullable(),
+  tool: z.string().nullable(),
+  error: z.string().nullable(),
+});
+export type BotRunSpan = z.infer<typeof botRunSpan>;
 export const botRunActivity = z.object({
   trigger: z.enum(["chat_message", "event", "schedule", "manual"]),
   input: z.string().nullable(),
   inputFromUser: z.boolean(),
   reply: z.string().nullable(),
+  trace: z.array(botRunSpan).nullable().default([]),
 });
 export const task = z.object({
   hasRunHistory: z.boolean().optional(),

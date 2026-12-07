@@ -87,11 +87,14 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
   const releases: Array<() => void> = []
   const prompts: Array<string | undefined> = []
   const steers: Array<{ runId: string; chat: string; body: string }> = []
+  let providerUnavailable = false
   const service = await createWorkspaceService(
     db,
     identity,
     Object.assign(
       async ({ prompt }: { prompt?: string }) => {
+        if (providerUnavailable)
+          throw new Error('Provider rejected credentials')
         prompts.push(prompt)
         await new Promise<void>((resolve) => releases.push(resolve))
         return { message: 'Finished.' }
@@ -277,4 +280,19 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
     messageId: replies[0].id,
   })
   assert.equal((await db.select().from(botRuns)).length, 3)
+
+  providerUnavailable = true
+  const failedMessageId = await send('Try the unavailable provider')
+  for (let i = 0; (await service.snapshot()).chat.pending && i < 20; i += 1)
+    await setTimeout(5)
+  const [failed] = await db
+    .select()
+    .from(botRuns)
+    .where(eq(botRuns.triggerMessageId, failedMessageId))
+  assert.equal(failed.status, 'failed')
+  assert.equal(failed.replyMessageId, null)
+  assert.match(
+    (await service.snapshot()).chat.error,
+    /check the model configuration/i,
+  )
 })
