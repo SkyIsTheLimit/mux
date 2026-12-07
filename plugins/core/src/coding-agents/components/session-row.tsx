@@ -1,24 +1,28 @@
-import { ChatMarkdown } from '@/features/chat/chat-markdown'
-import { Message, MessageContent } from '@/components/ui/message'
-import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block'
-import { Trace } from '@/components/ui/trace'
-import { RunTraceStep } from '../run-trace-step'
-import { UserMessageActivity } from '../user-message-activity'
-import type { CodingSessionRow as SessionRow } from './parse-session'
+import { Message, MessageContent } from '@mux/ui/message'
+import { CodeBlock, CodeBlockContent } from '@mux/ui/code-block'
+import { Trace } from '@mux/ui/trace'
+import type { CodingSessionRow as SessionRow } from './parse-session.ts'
+import type { RunRenderers } from './run-renderers.ts'
 
-export function CodingSessionRow({ row }: { row: SessionRow }) {
+export function CodingSessionRow({
+  row,
+  renderers: { Markdown, Prompt, TraceStep },
+}: {
+  row: SessionRow
+  renderers: RunRenderers
+}) {
   const details =
     row.record && row.record !== row.text ? (
-      <RunTraceStep label="Record details">
+      <TraceStep label="Record details">
         <CodeBlock size="sm" className="rounded-2xl bg-muted dark:bg-muted">
           <CodeBlockContent wrap>{row.record}</CodeBlockContent>
         </CodeBlock>
-      </RunTraceStep>
+      </TraceStep>
     ) : null
 
   if (row.kind === 'step')
     return (
-      <RunTraceStep
+      <TraceStep
         label={row.label ?? 'Session step'}
         status={row.failed ? 'error' : undefined}
       >
@@ -26,20 +30,18 @@ export function CodingSessionRow({ row }: { row: SessionRow }) {
           <CodeBlockContent wrap>{row.text}</CodeBlockContent>
         </CodeBlock>
         {details && <Trace className="mt-2">{details}</Trace>}
-      </RunTraceStep>
+      </TraceStep>
     )
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {row.kind === 'user' ? (
-        <UserMessageActivity text={row.text} />
+        <Prompt text={row.text} />
       ) : (
         <Message>
           <MessageContent>
             <span className="sr-only">Coding agent: </span>
-            <ChatMarkdown className="min-w-0 wrap-anywhere">
-              {row.text}
-            </ChatMarkdown>
+            <Markdown className="min-w-0 wrap-anywhere">{row.text}</Markdown>
           </MessageContent>
         </Message>
       )}

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import type { Ref } from 'react'
 import type { CodingModelCatalog as Catalog } from '@mux/protocol'
 import { ArrowLeftIcon, CheckIcon, ChevronRightIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
+import { Button } from '@mux/ui/button'
+import { Input } from '@mux/ui/input'
+import { Separator } from '@mux/ui/separator'
 
 const providerOf = (id: string) => id.split('/')[0]
 const emptyModels: Catalog['models'] = []

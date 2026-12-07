@@ -1,7 +1,10 @@
 import { render, screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { ActivityWindow } from '../activity-window'
-import { RunSession } from './run-session'
+import { RunSession } from '@mux/core/coding-agents/components'
+import { ChatMarkdown } from '@/features/chat/chat-markdown'
+import { EventActivity } from '../event-activity'
+import { UserMessageActivity } from '../user-message-activity'
 
 it('shows the full recorded session, preserving the event order', () => {
   const events = ['read', 'edit', 'read', 'Agent finished']
@@ -12,6 +15,11 @@ it('shows the full recorded session, preserving the event order', () => {
         events={events}
         result="Final result"
         status="completed"
+        renderers={{
+          Markdown: ChatMarkdown,
+          Event: EventActivity,
+          Prompt: UserMessageActivity,
+        }}
       />
     </ActivityWindow>,
   )

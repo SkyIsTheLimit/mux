@@ -487,6 +487,12 @@ importers:
       '@streamdown/mermaid':
         specifier: 1.0.4
         version: 1.0.4(react@19.3.1)
+      '@tanstack/react-query':
+        specifier: ^5.108.4
+        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      '@tanstack/react-virtual':
+        specifier: 3.14.32
+        version: 3.14.32(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261125.1)(@libsql/client@0.18.0)(better-sqlite3@13.2.0)(kysely@0.29.9)

@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/popover'
 import { useWorkspaceRequest } from '@/features/shared/use-workspace-request'
 import { useMobile } from '@/features/workspace/use-mobile'
-import { CodingModelPickerContent } from './model-picker-content'
+import { CodingModelPickerContent } from '@mux/core/coding-agents/components'
 
 const recentKey = 'mux.recent-coding-models'
 function readRecent(): string[] {
