@@ -1,3 +1,4 @@
+import { createCodingRunArtifactSchema } from '@mux/core/artifacts/db'
 import type { RunContinuation } from '@mux/protocol'
 import {
   foreignKey,
@@ -75,16 +76,7 @@ export const codingRunEvents = sqliteTable(
   (t) => [primaryKey({ columns: [t.codingRunId, t.sequence] })],
 )
 
-export const codingRunArtifacts = sqliteTable(
-  'coding_run_artifacts',
-  {
-    codingRunId: text('coding_run_id')
-      .notNull()
-      .references(() => codingRuns.id, { onDelete: 'cascade' }),
-    artifactId: text('artifact_id')
-      .notNull()
-      .unique()
-      .references(() => artifacts.id, { onDelete: 'cascade' }),
-  },
-  (t) => [primaryKey({ columns: [t.codingRunId, t.artifactId] })],
+export const codingRunArtifacts = createCodingRunArtifactSchema(
+  () => codingRuns.id,
+  () => artifacts.id,
 )

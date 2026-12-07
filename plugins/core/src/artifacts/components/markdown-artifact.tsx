@@ -4,13 +4,13 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { Artifact } from './artifact'
-import { artifactHref } from './artifact-data'
-import type { ArtifactViewProps } from './artifact-data'
+} from '@mux/ui/card'
+import { Artifact } from './artifact.tsx'
+import type { ArtifactViewProps } from './artifact-data.ts'
 
 export function MarkdownArtifact({
   file,
+  href,
   className,
   variant = 'gallery',
 }: ArtifactViewProps) {
@@ -20,7 +20,7 @@ export function MarkdownArtifact({
     : file.preview
   const preview = variant === 'preview'
   return (
-    <Artifact href={artifactHref(file)} className={className}>
+    <Artifact href={href} className={className}>
       <Card
         size="sm"
         className={

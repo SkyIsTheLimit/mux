@@ -1,3 +1,4 @@
+import { createProjectTaskArtifactSchema } from '@mux/core/artifacts/db'
 import {
   foreignKey,
   primaryKey,
@@ -32,16 +33,7 @@ export const projectTasks = sqliteTable(
   ],
 )
 
-export const projectTaskArtifacts = sqliteTable(
-  'project_task_artifacts',
-  {
-    projectTaskId: text('project_task_id')
-      .notNull()
-      .references(() => projectTasks.id, { onDelete: 'cascade' }),
-    artifactId: text('artifact_id')
-      .notNull()
-      .unique()
-      .references(() => artifacts.id, { onDelete: 'cascade' }),
-  },
-  (t) => [primaryKey({ columns: [t.projectTaskId, t.artifactId] })],
+export const projectTaskArtifacts = createProjectTaskArtifactSchema(
+  () => projectTasks.id,
+  () => artifacts.id,
 )

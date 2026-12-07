@@ -1,13 +1,12 @@
-import { Artifact } from './artifact'
-import { artifactHref } from './artifact-data'
-import type { ArtifactViewProps } from './artifact-data'
+import { Artifact } from './artifact.tsx'
+import type { ArtifactViewProps } from './artifact-data.ts'
 
 export function ImageArtifact({
   file,
+  href,
   className,
   variant = 'gallery',
 }: ArtifactViewProps) {
-  const href = artifactHref(file)
   const preview = variant === 'preview'
   return (
     <Artifact href={href} className={className}>

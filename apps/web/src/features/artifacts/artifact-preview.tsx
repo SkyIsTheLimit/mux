@@ -1,19 +1,7 @@
-import type { ArtifactViewProps } from './artifact-data'
-import { FileArtifact } from './file-artifact'
-import { ImageArtifact } from './image-artifact'
-import { MarkdownArtifact } from './markdown-artifact'
+import { ArtifactPreview as Preview } from '@mux/core/artifacts/components'
+import type { ArtifactViewProps } from '@mux/core/artifacts/components'
+import { artifactHref } from './artifact-href'
 
-const views = {
-  Markdown: MarkdownArtifact,
-  Images: ImageArtifact,
-  Others: FileArtifact,
-} satisfies Record<ArtifactViewProps['file']['category'], typeof FileArtifact>
-
-export function ArtifactPreview({
-  file,
-  className,
-  variant = 'preview',
-}: ArtifactViewProps) {
-  const View = views[file.category]
-  return <View file={file} className={className} variant={variant} />
+export function ArtifactPreview(props: Omit<ArtifactViewProps, 'href'>) {
+  return <Preview {...props} href={artifactHref(props.file)} />
 }
