@@ -2,6 +2,7 @@ import { constants } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { pluginDefinition, pluginId } from "./api.ts";
+import { compilePluginToolSchema } from "./tool-schema.ts";
 import type { Plugin } from "./api.ts";
 
 export type PluginSkill = { id: string; name: string; description: string; source: "shared"; instructions: string };
@@ -39,6 +40,13 @@ export async function readPlugin(folder: string): Promise<InstalledPlugin> {
     throw new Error(parsed.error.issues.map(({ path, message }) => `${path.join(".") || "manifest"}: ${message}`).join("\n"));
   }
   const manifest = parsed.data;
+  for (const [name, tool] of Object.entries(manifest.tools)) {
+    try {
+      compilePluginToolSchema(tool.inputSchema);
+    } catch {
+      throw new Error(`tools.${name}.inputSchema: Expected a valid Draft 7 JSON Schema without external references.`);
+    }
+  }
   const skillsPath = join(folder, "skills");
   if (Object.keys(manifest.skills ?? {}).length && !(await lstat(skillsPath)).isDirectory()) {
     throw new Error("Expected a skills directory, not a link.");
