@@ -37,7 +37,8 @@ function openMenu(
         }}
       >
         <WorkspaceSettingsMenu
-          mobile={mobile}
+          presentation={mobile ? 'drawer' : 'dialog'}
+          loadingProjects={false}
           onAddProject={vi.fn()}
           projects={projects}
           satellites={satellites}
@@ -171,7 +172,8 @@ it.each([
   ({ mobile, size, variant }) => {
     render(
       <WorkspaceSettingsMenu
-        mobile={mobile}
+        presentation={mobile ? 'drawer' : 'dialog'}
+        loadingProjects={false}
         projects={[]}
         onAddProject={vi.fn()}
       />,

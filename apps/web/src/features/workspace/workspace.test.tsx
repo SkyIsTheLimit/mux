@@ -77,23 +77,53 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('opens the project browser from Settings and preserves the composer draft', async () => {
-  openWorkspace()
-  typeDraft('Keep this draft')
-  fireEvent.click(screen.getByRole('button', { name: 'Attachments' }))
-  expect(composer().value).toBe('Keep this draft')
-  const menu = screen.getByRole('button', { name: 'More options' })
-  fireEvent.click(menu)
+it('updates Projects when the initial workspace request fails', async () => {
+  let resolve!: (response: Response) => void
+  const promise = new Promise<Response>((done) => {
+    resolve = done
+  })
+  vi.stubGlobal('fetch', (url: string) =>
+    url === '/api/machine/' ? promise : Promise.resolve(Response.json({})),
+  )
+  render(<Workspace workspaceKey="workspace-a" />)
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
   fireEvent.click(await screen.findByRole('tab', { name: 'Projects' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Add Project' }))
-  const back = await screen.findByRole('button', { name: 'Back to workspace' })
-  expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
-  await waitFor(() => expect(document.activeElement).toBe(back))
-  fireEvent.click(back)
-  expect(composer().value).toBe('Keep this draft')
-  expect(document.activeElement).toBe(menu)
+  const projects = within(screen.getByRole('tabpanel', { name: 'Projects' }))
+  expect(projects.getByRole('status').textContent).toBe('Loading projects…')
+  expect(projects.queryByText('No projects yet.')).toBeNull()
+  resolve(Response.json({ error: 'Offline' }, { status: 503 }))
+  expect((await projects.findByRole('alert')).textContent).toBe(
+    'Unable to load projects.',
+  )
+  expect(projects.queryByText('No projects yet.')).toBeNull()
 })
+
+it.each([true, false])(
+  'opens the project browser from Settings and preserves the composer draft (mobile: %s)',
+  async (mobile) => {
+    vi.stubGlobal('matchMedia', () =>
+      Object.assign(new EventTarget(), { matches: mobile }),
+    )
+    openWorkspace()
+    typeDraft('Keep this draft')
+    fireEvent.click(screen.getByRole('button', { name: 'Attachments' }))
+    expect(composer().value).toBe('Keep this draft')
+    const menu = screen.getByRole('button', { name: 'More options' })
+    fireEvent.click(menu)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+    fireEvent.click(await screen.findByRole('tab', { name: 'Projects' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add Project' }))
+    const back = await screen.findByRole('button', {
+      name: 'Back to workspace',
+    })
+    expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(back))
+    fireEvent.click(back)
+    expect(composer().value).toBe('Keep this draft')
+    expect(document.activeElement).toBe(menu)
+  },
+)
 
 it.each([
   { layout: 'List', queuedGroup: 'In progress' },

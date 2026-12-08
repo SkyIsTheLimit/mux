@@ -1,4 +1,7 @@
 :root[data-theme='duality'] {
+  --mux-font-sans: 'Roboto Variable', ui-sans-serif, sans-serif, system-ui;
+  --mux-font-serif: 'Merriweather Variable', ui-serif, serif;
+  --mux-font-mono: 'Geist Mono Variable', monospace;
   --background: oklch(1 0 0);
   --foreground: oklch(0.1448 0 0);
   --card: oklch(1 0 0);
@@ -31,9 +34,6 @@
   --sidebar-accent-foreground: oklch(0.2046 0 0);
   --sidebar-border: oklch(0.9219 0 0);
   --sidebar-ring: oklch(0.709 0 0);
-  --mux-font-sans: 'Roboto Variable', ui-sans-serif, sans-serif, system-ui;
-  --mux-font-serif: 'Merriweather Variable', ui-serif, serif;
-  --mux-font-mono: 'Geist Mono Variable', monospace;
   --radius: 0.675rem;
   --mux-radius-sm: calc(var(--radius) - 4px);
   --mux-radius-md: calc(var(--radius) - 2px);
