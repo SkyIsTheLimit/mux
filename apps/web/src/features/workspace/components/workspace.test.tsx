@@ -13,7 +13,7 @@ import { Workspace } from './workspace'
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getRouteApi: () => ({
-    useLoaderData: () => ({ status: 200, workspaceKey: 'workspace-a' }),
+    useLoaderData: () => ({ workspaceKey: 'workspace-a' }),
   }),
 }))
 

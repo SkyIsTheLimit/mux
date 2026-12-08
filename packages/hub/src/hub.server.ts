@@ -8,7 +8,8 @@ import { satelliteApi } from './satellite-api/index.ts'
 import { connectedSatelliteNames } from './satellites.server.ts'
 import { createSatelliteSocket } from './satellite-transport.server.ts'
 import { getPlugins } from './plugins/installed.ts'
-import { workspaceHttp } from './workspace-http.ts'
+import { createWorkspaceHttp } from './workspace-http.ts'
+import { createWorkspaceResolver } from './workspace-auth.server.ts'
 
 export async function serveHub() {
   const settings = await readHubSettings()
@@ -16,22 +17,18 @@ export async function serveHub() {
   await getPlugins()
   ensureHubNetwork(process.env.MUX_HUB_STATE ?? '', settings.network)
   const { hubPort, hubUrl, webPort, webUrl } = settings.network
+  const resolveWorkspace = createWorkspaceResolver(webPort, {
+    userId: settings.ownerUserId,
+    actorId: settings.ownerActorId,
+  })
   const app = new Hono()
-    .route('/', workspaceHttp)
+    .route('/', createWorkspaceHttp(resolveWorkspace))
     .get('/internal/satellites', async (c) =>
       c.json(await connectedSatelliteNames()),
     )
   const satellite = createSatelliteSocket()
   const server = serve({
-    fetch(request) {
-      const origin = request.headers.get('X-Mux-Web-Origin')
-      if (!origin) return app.fetch(request)
-      const url = new URL(request.url)
-      const forwarded = new URL(origin)
-      forwarded.pathname = url.pathname
-      forwarded.search = url.search
-      return app.fetch(new Request(forwarded, request))
-    },
+    fetch: app.fetch,
     hostname: '127.0.0.1',
     port: 0,
     overrideGlobalObjects: false,

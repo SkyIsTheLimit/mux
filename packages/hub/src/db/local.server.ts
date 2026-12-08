@@ -9,7 +9,7 @@ import * as schema from './schema/schema.ts'
 
 export async function connectDatabase(
   filename: string,
-  migrationsFolder: string,
+  migrationsFolder?: string,
 ) {
   const client = new DatabaseSync(filename, { timeout: 5000 })
   client.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON')
@@ -52,6 +52,8 @@ export async function connectDatabase(
       ),
     { schema },
   )
+
+  if (!migrationsFolder) return Object.assign(db, { close: () => client.close() })
 
   try {
     const migrations = readMigrationFiles({ migrationsFolder })

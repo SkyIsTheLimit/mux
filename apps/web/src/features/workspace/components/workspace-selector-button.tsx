@@ -64,7 +64,7 @@ export function WorkspaceSelectorButton({
     try {
       const { error: failure } = await authClient.signOut()
       if (failure) throw failure
-      window.location.replace('/')
+      window.location.replace('/signin')
     } catch {
       setError('Could not sign out.')
       setPending(false)

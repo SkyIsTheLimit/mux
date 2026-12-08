@@ -85,6 +85,13 @@
       "when": 1796271863714,
       "tag": "0011_chat_mentions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796694805978,
+      "tag": "0012_auth_jwks",
+      "breakpoints": true
     }
   ]
 }

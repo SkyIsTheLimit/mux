@@ -19,10 +19,14 @@
     "ws": "^8.23.0",
     "@mastra/core": "latest",
     "zod": "^4.0.0",
-    "@mux/core": "workspace:*"
+    "@mux/core": "workspace:*",
+    "jose": "^6.2.18"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11"
+  },
+  "exports": {
+    "./auth-store": "./src/db/auth-store.ts"
   }
 }

@@ -465,7 +465,12 @@ test(
     });
     assert.ok(publicRegistration.status >= 400);
 
-    const page = await (await fetch(origin)).text();
+    const guest = await fetch(origin, { redirect: "manual" });
+    assert.equal(guest.status, 307);
+    assert.equal(new URL(guest.headers.get("location")!, origin).pathname, "/signin");
+    const signin = await fetch(origin + "/signin");
+    assert.equal(signin.status, 200);
+    const page = await signin.text();
     assert.match(page, /Sign in to Mux/);
     if (!dev) {
       const stylesheet = page.match(/\/assets\/[\w.-]+\.css/)?.[0];
@@ -523,6 +528,19 @@ test(
     if (cert && key) assert.match(sessionCookie, /; Secure/i);
     const cookie = sessionCookie.split(";")[0];
     const auth = { cookie, origin, "Content-Type": "application/json" };
+    const jwks = await fetch(origin + "/api/auth/jwks");
+    assert.equal(jwks.status, 200);
+    const { keys } = await jwks.json() as { keys: Record<string, unknown>[] };
+    assert.ok(keys.length > 0);
+    assert.ok(keys.every((key) => !("d" in key)));
+    assert.equal(
+      (await fetch(origin + "/api/auth/token", { headers: auth })).status,
+      404,
+    );
+    const session = await fetch(origin + "/api/auth/get-session", { headers: auth });
+    assert.equal(session.status, 200);
+    assert.equal(session.headers.has("set-auth-jwt"), false);
+
     const pluginDraft = (await mux("hub", ["plugin", "init", "fixture-skill"])).trim();
     await mkdir(join(pluginDraft, "skills"));
     await writeFile(join(pluginDraft, "plugin.json"), JSON.stringify({
