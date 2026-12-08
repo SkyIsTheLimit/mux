@@ -90,6 +90,18 @@ export function WorkspaceContent({
     }
   }, [projectsOpen])
 
+  function settingsMenu(presentation: 'drawer' | 'dialog') {
+    return (
+      <WorkspaceSettingsMenu
+        presentation={presentation}
+        loadingProjects={loading}
+        projects={connection && projects}
+        satellites={connection?.machines}
+        onAddProject={openProjectBrowser}
+      />
+    )
+  }
+
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-background max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:h-[var(--mux-viewport-bottom,100dvh)]">
       {projectsOpen && (
@@ -123,14 +135,7 @@ export function WorkspaceContent({
         )}
         <WorkspacePanel
           connection={connection}
-          desktopSettings={
-            <WorkspaceSettingsMenu
-              mobile={false}
-              onAddProject={openProjectBrowser}
-              projects={projects}
-              satellites={connection?.machines}
-            />
-          }
+          desktopSettings={settingsMenu('dialog')}
           sending={sending}
           sentMessageId={sentMessageId}
           actions={{ build, createTask, edit, remove, control }}
@@ -144,14 +149,11 @@ export function WorkspaceContent({
                 workspaceKey={workspaceKey}
                 mobile={mobile === true}
               />
-              <div className="pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] right-4 md:hidden">
-                <WorkspaceSettingsMenu
-                  mobile
-                  onAddProject={openProjectBrowser}
-                  projects={projects}
-                  satellites={connection?.machines}
-                />
-              </div>
+              {mobile !== false && (
+                <div className="pointer-events-auto absolute top-[max(1rem,env(safe-area-inset-top))] right-4 md:hidden">
+                  {settingsMenu('drawer')}
+                </div>
+              )}
               {loading && (
                 <Spinner
                   className="absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+var(--mux-viewport-top,0px))] left-[max(0.75rem,env(safe-area-inset-left))] z-10"
