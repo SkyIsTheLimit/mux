@@ -24,14 +24,14 @@ afterEach(() => {
 })
 
 it('shows a decorative CLI loader on each side of the name only while chat is pending', () => {
-  const { rerender } = render(<MuxAvatar workspaceKey="workspace-a" />)
+  const { rerender } = render(<MuxAvatar />)
   const name = screen.getByText('Mux')
   const status = screen.getByRole('status')
   expect(name.previousElementSibling).toBeNull()
   expect(name.nextElementSibling).toBeNull()
   expect(status.textContent).toBe('')
 
-  rerender(<MuxAvatar workspaceKey="workspace-a" pending />)
+  rerender(<MuxAvatar pending />)
   const loaders = [name.previousElementSibling, name.nextElementSibling]
   for (const loader of loaders) {
     expect(loader?.getAttribute('aria-hidden')).toBe('true')
@@ -39,14 +39,14 @@ it('shows a decorative CLI loader on each side of the name only while chat is pe
   expect(screen.getAllByRole('status')).toEqual([status])
   expect(status.textContent).toBe('Mux is active')
 
-  rerender(<MuxAvatar workspaceKey="workspace-a" pending={false} />)
+  rerender(<MuxAvatar pending={false} />)
   expect(name.previousElementSibling).toBeNull()
   expect(name.nextElementSibling).toBeNull()
   expect(status.textContent).toBe('')
 })
 
 it('opens the instructions from either the portrait or name and restores focus on cancel', async () => {
-  render(<MuxAvatar workspaceKey="workspace-a" pending />)
+  render(<MuxAvatar pending />)
   const trigger = screen.getByRole('button', { name: 'Mux instructions' })
   const portrait = trigger.querySelector('[data-slot=avatar]')!
   const name = screen.getByText('Mux')
@@ -64,7 +64,7 @@ it('opens the instructions from either the portrait or name and restores focus o
 })
 
 it('wakes for the editor without implying that a run is active', () => {
-  const { rerender } = render(<MuxAvatar workspaceKey="workspace-a" />)
+  const { rerender } = render(<MuxAvatar />)
   const trigger = screen.getByRole('button', { name: 'Mux instructions' })
   const state = () =>
     trigger
@@ -76,10 +76,10 @@ it('wakes for the editor without implying that a run is active', () => {
   expect(state()).toBe('awake')
   expect(trigger.closest('h1')?.nextElementSibling?.textContent).toBe('')
 
-  rerender(<MuxAvatar workspaceKey="workspace-a" pending />)
+  rerender(<MuxAvatar pending />)
   expect(state()).toBe('working')
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(state()).toBe('working')
-  rerender(<MuxAvatar workspaceKey="workspace-a" />)
+  rerender(<MuxAvatar />)
   expect(state()).toBe('idle')
 })

@@ -8,24 +8,22 @@ import { Input } from '@mux/ui/input'
 import { Label } from '@mux/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@mux/ui/tabs'
 import { Textarea } from '@mux/ui/textarea'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 import { BotSkillsPanel } from './bot-skills-panel'
 
 
 export function BotSettingsEditor({
-  workspaceKey,
   onClose,
 }: {
-  workspaceKey: string
   onClose: () => void
 }) {
-  const request = useWorkspaceRequest()
+  const { request, workspaceKey } = useWorkspaceClient()
   const client = useQueryClient()
   const id = useId()
   const [profileDraft, setProfileDraft] = useState<Partial<Profile>>({})
   const [instructionsDraft, setInstructionsDraft] = useState<string>()
-  const profileOptions = botProfileQuery(request, workspaceKey)
-  const instructionsOptions = botInstructionsQuery(request, workspaceKey)
+  const profileOptions = botProfileQuery(workspaceKey)
+  const instructionsOptions = botInstructionsQuery(workspaceKey)
   const profile = useQuery(profileOptions)
   const instructions = useQuery(instructionsOptions)
   const save = useMutation(saveBotSettingsMutation({
@@ -142,7 +140,7 @@ export function BotSettingsEditor({
           />
         </TabsContent>
         <TabsContent value="skills" className="min-h-0 overflow-y-auto">
-          <BotSkillsPanel workspaceKey={workspaceKey} />
+          <BotSkillsPanel />
         </TabsContent>
       </Tabs>
       {(error || tooLong || instructions.isError) && (

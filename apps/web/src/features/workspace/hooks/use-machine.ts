@@ -1,28 +1,29 @@
-import { machineQuery, machineQueryKey } from '../queries/workspace-queries'
+import { machineQuery, machineKey } from '../queries/workspace-queries'
 import { useState } from 'react'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { folderListing } from '@mux/protocol'
 import { useTaskMutations } from '../mutations/use-task-mutations'
-import type { Control, Machine, ProjectLink, PromptImage } from '@mux/protocol'
+import type { Control, ProjectLink, PromptImage } from '@mux/protocol'
 
 import type { PromptMention } from '@/features/workspace/components/prompt-composer/mentions'
 
-export function useMachine(initialConnection?: Machine) {
-  const request = useWorkspaceRequest()
+export function useMachine() {
+  const workspace = useWorkspaceClient()
+  const { request, workspaceKey } = workspace
   const queryClient = useQueryClient()
   const {
     data: connection,
     error,
     isPending: loading,
-  } = useQuery(machineQuery(request, initialConnection))
+  } = useQuery({ ...machineQuery(workspace), refetchInterval: 1500 })
   const online = !error && (connection?.online ?? Boolean(connection))
   const [actionError, setActionError] = useState('')
   const [sending, setSending] = useState(false)
   const [sendingChat, setSendingChat] = useState(false)
   const [sentMessageId, setSentMessageId] = useState<string>()
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: machineQueryKey })
+    queryClient.invalidateQueries({ queryKey: machineKey(workspaceKey) })
   const taskMutations = useTaskMutations(request, refresh)
   async function runAction(operation: () => Promise<unknown>, isChat = false) {
     setSending(true)
@@ -64,8 +65,8 @@ export function useMachine(initialConnection?: Machine) {
     refresh,
     dismissError: () => setActionError(''),
     listFolders: (path?: string, machineId?: string) =>
-      queryClient.fetchQuery({
-        queryKey: ['machine-folders', machineId, path],
+      queryClient.query({
+        queryKey: ['machine-folders', workspaceKey, machineId, path],
         queryFn: async ({ signal }) => {
           const query = new URLSearchParams()
           if (path) query.set('path', path)

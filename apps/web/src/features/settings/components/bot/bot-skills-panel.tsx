@@ -2,7 +2,7 @@ import { botSkillsQuery } from '../../queries/bot-queries'
 import { updateBotSkillMutation } from '../../mutations/bot-mutations'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@mux/ui/button'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 
 const groups = [
   ['builtin', 'Built-in', 'No required skills.'],
@@ -18,10 +18,10 @@ const groups = [
   ],
 ] as const
 
-export function BotSkillsPanel({ workspaceKey }: { workspaceKey: string }) {
-  const request = useWorkspaceRequest()
+export function BotSkillsPanel() {
+  const { request, workspaceKey } = useWorkspaceClient()
   const client = useQueryClient()
-  const catalog = useQuery(botSkillsQuery(request, workspaceKey))
+  const catalog = useQuery(botSkillsQuery(workspaceKey))
   const update = useMutation(updateBotSkillMutation(request, client, workspaceKey))
 
   if (catalog.isPending) return <p role="status">Loading skills…</p>

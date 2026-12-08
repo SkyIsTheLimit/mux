@@ -12,7 +12,7 @@ import { RunActivity } from './run-activity'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/features/workspace/hooks/use-workspace-request', () => ({
-  useWorkspaceRequest: () => request,
+  useWorkspaceClient: () => ({ request, workspaceKey: 'workspace-a' }),
 }))
 afterEach(() => {
   localStorage.clear()
@@ -119,7 +119,9 @@ it('searches across providers, opens provider pages in the mobile sheet, and kee
   fireEvent.change(search, { target: { value: 'beta Model 3' } })
   expect(within(sheet).queryByRole('region', { name: 'Providers' })).toBeNull()
   expect(
-    within(sheet).getByRole('button', { name: /Model 3.*beta\/vendor\/model-3/ }),
+    within(sheet).getByRole('button', {
+      name: /Model 3.*beta\/vendor\/model-3/,
+    }),
   ).toBeTruthy()
   expect(within(sheet).queryByRole('button', { name: /Model 2/ })).toBeNull()
   fireEvent.click(within(sheet).getByRole('button', { name: /Model 3/ }))

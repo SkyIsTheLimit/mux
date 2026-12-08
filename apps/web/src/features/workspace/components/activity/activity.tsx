@@ -1,4 +1,4 @@
-import { activityQuery } from '../../queries/workspace-queries'
+import { activityQuery } from '@/features/workspace/queries/workspace-queries'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Control, Session } from '@mux/protocol'
@@ -7,7 +7,7 @@ import { Alert, AlertTitle } from '@mux/ui/alert'
 import { Spinner } from '@mux/ui/spinner'
 import { Empty, EmptyHeader, EmptyTitle } from '@mux/ui/empty'
 import { ToggleGroup, ToggleGroupItem } from '@mux/ui/toggle-group'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useActiveWorkspace } from '@/features/workspace/hooks/use-workspace-request'
 import { BotRunActivity } from './bot/run-activity'
 import { CodingAgentActivity } from './coding/agent-activity'
 
@@ -49,8 +49,8 @@ export function Activity({
 }) {
   const [expanded, setExpanded] = useState<string>()
   const [filter, setFilter] = useState('all')
-  const request = useWorkspaceRequest()
-  const { data, error } = useQuery(activityQuery(request))
+  const { workspaceKey } = useActiveWorkspace()
+  const { data, error } = useQuery(activityQuery(workspaceKey))
   if (!data && error)
     return (
       <div className="p-4">

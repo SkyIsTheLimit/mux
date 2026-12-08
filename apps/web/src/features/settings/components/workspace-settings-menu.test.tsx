@@ -1,3 +1,5 @@
+import type { Machine } from '@mux/protocol'
+import { machineKey } from '@/features/workspace/queries/workspace-queries'
 import {
   fireEvent,
   render,
@@ -14,7 +16,17 @@ import { WorkspaceSettingsMenu } from './workspace-settings-menu'
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock('@/features/workspace/hooks/use-workspace-request', () => ({
-  useWorkspaceRequest: () => request,
+  useActiveWorkspace: () => ({ workspaceKey: 'workspace-a' }),
+  useWorkspaceClient: () => ({ request, workspaceKey: 'workspace-a' }),
+}))
+vi.mock('@/features/workspace/server/read-workspace-resource', () => ({
+  readWorkspaceResource: ({
+    data,
+    signal,
+  }: {
+    data: { resource: string }
+    signal?: AbortSignal
+  }) => request(data.resource, undefined, 'GET', signal),
 }))
 
 beforeEach(() => {
@@ -24,12 +36,17 @@ beforeEach(() => {
 
 function openMenu(
   mobile = false,
-  satellites?: React.ComponentProps<typeof WorkspaceSettingsMenu>['satellites'],
-  projects: React.ComponentProps<typeof WorkspaceSettingsMenu>['projects'] = [],
+  satellites?: Machine['machines'],
+  projects: Machine['projects'] = [],
 ) {
   const setAppearance = vi.fn()
+  const client = new QueryClient()
+  client.setQueryData(machineKey('workspace-a'), {
+    projects,
+    machines: satellites,
+  })
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <AppearanceContext
         value={{
           appearance: { theme: 'duality', mode: 'dark' },
@@ -38,10 +55,7 @@ function openMenu(
       >
         <WorkspaceSettingsMenu
           presentation={mobile ? 'drawer' : 'dialog'}
-          loadingProjects={false}
           onAddProject={vi.fn()}
-          projects={projects}
-          satellites={satellites}
         />
       </AppearanceContext>
     </QueryClientProvider>,
@@ -173,8 +187,6 @@ it.each([
     render(
       <WorkspaceSettingsMenu
         presentation={mobile ? 'drawer' : 'dialog'}
-        loadingProjects={false}
-        projects={[]}
         onAddProject={vi.fn()}
       />,
     )

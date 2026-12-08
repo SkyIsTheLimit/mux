@@ -15,7 +15,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@mux/ui/popover'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 import { useMobile } from '@/features/workspace/hooks/use-mobile'
 import { CodingModelPickerContent } from '@mux/core/coding-agents/components'
 
@@ -44,14 +44,14 @@ export function CodingRunModelSelector({
   value?: string
   onChange?: (model: string | undefined) => void
 }) {
-  const request = useWorkspaceRequest()
+  const { request, workspaceKey } = useWorkspaceClient()
   const mobile = useMobile()
   const [open, setOpen] = useState(false)
   const [recent, setRecent] = useState<string[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const models = useQuery({
-    queryKey: ['coding-models', runId],
+    queryKey: ['coding-models', runId, workspaceKey],
     queryFn: async ({ signal }) =>
       codingModelCatalog.parse(
         await request(`runs/${runId}/models`, undefined, 'GET', signal),

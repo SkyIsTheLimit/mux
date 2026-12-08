@@ -5,7 +5,7 @@ import { CodingAgentRunActivity } from './agent-run-activity'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/features/workspace/hooks/use-workspace-request', () => ({
-  useWorkspaceRequest: () => request,
+  useWorkspaceClient: () => ({ request, workspaceKey: 'workspace-a' }),
 }))
 
 it('keeps previously loaded session text through an offline refresh and retries on demand', async () => {

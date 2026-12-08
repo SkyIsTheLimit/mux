@@ -16,15 +16,19 @@ export function hubClientForWorkspace(workspaceKey: string) {
       },
       body: body ? JSON.stringify(body) : undefined,
     })
-    if (!response.ok) {
-      const result = await response.json().catch(() => null)
-      const message =
-        typeof result?.error === 'string'
-          ? result.error
-          : 'Mux could not reach the Hub.'
-      throw new Error(message)
-    }
-    if (response.status !== 204) return response.json()
+    return readWorkspaceResponse(response)
   }
-  return { request }
+  return { workspaceKey, request }
+}
+
+export async function readWorkspaceResponse(response: Response) {
+  if (!response.ok) {
+    const result = await response.json().catch(() => null)
+    const message =
+      typeof result?.error === 'string'
+        ? result.error
+        : 'Mux could not reach the Hub.'
+    throw new Error(message)
+  }
+  if (response.status !== 204) return response.json()
 }

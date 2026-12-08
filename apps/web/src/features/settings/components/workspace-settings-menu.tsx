@@ -19,7 +19,6 @@ import { use, useRef, useState } from 'react'
 import { AppearanceContext } from '../hooks/appearance-context'
 import { Button } from '@mux/ui/button'
 import { WorkspaceSettingsTabs } from './workspace-settings-tabs'
-import type { Machine } from '@mux/protocol'
 import { SettingsChoiceMenu } from './settings-choice-menu'
 
 const modeChoices = Object.entries(modes) as [Mode, string][]
@@ -27,16 +26,10 @@ const themeChoices = Object.entries(themes) as [Theme, string][]
 
 export function WorkspaceSettingsMenu({
   presentation,
-  loadingProjects,
   onAddProject,
-  projects,
-  satellites,
 }: {
   presentation: 'drawer' | 'dialog'
-  loadingProjects: boolean
   onAddProject: (returnFocus: HTMLButtonElement | null) => void
-  projects: Machine['projects']
-  satellites?: Machine['machines']
 }) {
   const preference = use(AppearanceContext)
   const [open, setOpen] = useState(false)
@@ -45,9 +38,6 @@ export function WorkspaceSettingsMenu({
   const content = open && (
     <WorkspaceSettingsTabs
       presentation={presentation}
-      projects={projects}
-      loadingProjects={loadingProjects}
-      satellites={satellites}
       onAddProject={() => {
         setOpen(false)
         onAddProject(menuButton.current)

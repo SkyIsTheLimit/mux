@@ -1,8 +1,13 @@
-import { getRouteApi } from '@tanstack/react-router'
+import { useMemo } from 'react'
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { workspaceQuery } from '@/features/workspace/queries/workspace-queries'
 import { hubClientForWorkspace } from '@/lib/hub-client-for-workspace'
 
-const route = getRouteApi('/_authenticated/')
+export function useActiveWorkspace() {
+  return useSuspenseQuery(workspaceQuery).data
+}
 
-export function useWorkspaceRequest() {
-  return hubClientForWorkspace(route.useLoaderData().workspaceKey).request
+export function useWorkspaceClient() {
+  const { workspaceKey } = useActiveWorkspace()
+  return useMemo(() => hubClientForWorkspace(workspaceKey), [workspaceKey])
 }

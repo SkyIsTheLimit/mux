@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { customWorkersQuery } from '../../queries/worker-queries'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useQuery } from '@tanstack/react-query'
+import { useActiveWorkspace } from '@/features/workspace/hooks/use-workspace-request'
 
 export function CustomWorkers() {
-  const request = useWorkspaceRequest()
-  const catalog = useQuery(customWorkersQuery(request))
+  const { workspaceKey } = useActiveWorkspace()
+  const catalog = useQuery(customWorkersQuery(workspaceKey))
 
   if (catalog.isPending) return <p role="status">Loading custom workers…</p>
   if (catalog.isError) return <p role="alert">{catalog.error.message}</p>

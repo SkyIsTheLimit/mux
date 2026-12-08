@@ -3,7 +3,6 @@ import { ArrowLeftIcon } from 'lucide-react'
 import { DialogHeader, DialogTitle } from '@mux/ui/dialog'
 import { DrawerHeader, DrawerTitle } from '@mux/ui/drawer'
 import { NewWorkerForm } from './workers/new-worker-form'
-import type { Machine } from '@mux/protocol'
 import { Button } from '@mux/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@mux/ui/tabs'
 import { CustomWorkers } from './workers/custom-workers'
@@ -11,15 +10,9 @@ import { SettingsProjects } from './settings-projects'
 
 export function WorkspaceSettingsTabs({
   presentation,
-  satellites,
-  projects,
-  loadingProjects,
   onAddProject,
 }: {
   presentation: 'drawer' | 'dialog'
-  satellites?: Machine['machines']
-  projects: Machine['projects']
-  loadingProjects: boolean
   onAddProject: () => void
 }) {
   const [view, setView] = useState('general')
@@ -34,7 +27,7 @@ export function WorkspaceSettingsTabs({
   }
 
   const content = creating ? (
-    <NewWorkerForm satellites={satellites} onCreated={showWorkers} />
+    <NewWorkerForm onCreated={showWorkers} />
   ) : (
     <Tabs
       value={view}
@@ -58,11 +51,7 @@ export function WorkspaceSettingsTabs({
         value="projects"
         className="min-h-0 space-y-2 overflow-y-auto"
       >
-        <SettingsProjects
-          projects={projects}
-          loading={loadingProjects}
-          onAddProject={onAddProject}
-        />
+        <SettingsProjects onAddProject={onAddProject} />
       </TabsContent>
       <TabsContent value="satellites" />
       <TabsContent

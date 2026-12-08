@@ -1,18 +1,18 @@
 import { queryOptions } from '@tanstack/react-query'
 import { customWorkerCatalog } from '@mux/protocol'
-import type { hubClientForWorkspace } from '@/lib/hub-client-for-workspace'
+import { readWorkspaceResource } from '@/features/workspace/server/read-workspace-resource'
 
-type Request = ReturnType<typeof hubClientForWorkspace>['request']
-
-export const customWorkersKey = ['custom-workers'] as const
-
-export function customWorkersQuery(request: Request) {
+export function customWorkersQuery(workspaceKey: string) {
   return queryOptions({
-    queryKey: customWorkersKey,
+    queryKey: ['custom-workers', workspaceKey],
     queryFn: async ({ signal }) =>
       customWorkerCatalog.parse(
-        await request('workers/custom', undefined, 'GET', signal),
+        await readWorkspaceResource({
+          data: { workspaceKey, resource: 'workers/custom' },
+          signal,
+        }),
       ),
+    staleTime: 30_000,
     retry: false,
   })
 }

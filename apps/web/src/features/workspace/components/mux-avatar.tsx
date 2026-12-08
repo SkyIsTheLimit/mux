@@ -33,11 +33,9 @@ function MuxName({ id, pending }: { id: string; pending: boolean }) {
 
 export function MuxAvatar({
   pending = false,
-  workspaceKey,
   mobile = false,
 }: {
   pending?: boolean
-  workspaceKey: string
   mobile?: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -47,7 +45,6 @@ export function MuxAvatar({
     <>
       <h1 aria-labelledby={nameId} className="relative z-10">
         <BotInstructions
-          workspaceKey={workspaceKey}
           mobile={mobile}
           open={open}
           onOpenChange={setOpen}

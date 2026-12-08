@@ -569,6 +569,12 @@ test(
     const workspaceHtml = await workspacePage.text();
     assert.doesNotMatch(workspaceHtml, /Sign in to Mux/);
     if (dev) assert.match(workspaceHtml, /Dev Workspace/);
+    assert.ok(
+      workspaceHtml.includes("plugin:fixture-skill/review"),
+      "The signed-in page must include the prefetched bot skills for hydration",
+    );
+    const publicSignIn = await fetch(origin + "/signin");
+    assert.doesNotMatch(await publicSignIn.text(), /plugin:fixture-skill\/review/);
     const workspace = () =>
       fetch(origin + "/api/workspace", { headers: auth })
         .then((result) => result.json())

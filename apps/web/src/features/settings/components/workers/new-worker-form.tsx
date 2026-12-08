@@ -1,31 +1,31 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { Machine } from '@mux/protocol'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { machineQuery } from '@/features/workspace/queries/workspace-queries'
 import { Button } from '@mux/ui/button'
 import { Input } from '@mux/ui/input'
 import { Label } from '@mux/ui/label'
 import { NativeSelect, NativeSelectOption } from '@mux/ui/native-select'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 import { createWorkerMutation } from '../../mutations/worker-mutations'
 import { Textarea } from '@mux/ui/textarea'
 
 export function NewWorkerForm({
-  satellites = [],
   onCreated,
 }: {
-  satellites?: Machine['machines']
   onCreated: () => void
 }) {
   const id = useId()
   const name = useRef<HTMLInputElement>(null)
 
-  const request = useWorkspaceRequest()
+  const workspace = useWorkspaceClient()
+  const { request, workspaceKey } = workspace
+  const satellites = useQuery(machineQuery(workspace)).data?.machines ?? []
   const client = useQueryClient()
   const [workerId] = useState(() => crypto.randomUUID())
   const [workerName, setWorkerName] = useState('')
   const [satelliteId, setSatelliteId] = useState('')
   const selected = satellites.find((satellite) => satellite.id === satelliteId)
-  const create = useMutation(createWorkerMutation(request, client, onCreated))
+  const create = useMutation(createWorkerMutation(request, client, workspaceKey, onCreated))
   const canCreate =
     workerName.trim().length > 0 && selected?.online && !create.isPending
 

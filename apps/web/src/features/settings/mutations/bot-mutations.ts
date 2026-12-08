@@ -8,6 +8,8 @@ import {
 import type { Profile, Skill } from '../queries/bot-queries'
 import type { hubClientForWorkspace } from '@/lib/hub-client-for-workspace'
 
+import { machineKey } from '@/features/workspace/queries/workspace-queries'
+
 type Request = ReturnType<typeof hubClientForWorkspace>['request']
 
 export function saveBotSettingsMutation({
@@ -35,11 +37,11 @@ export function saveBotSettingsMutation({
           'PATCH',
         )
         client.setQueryData(
-          botProfileQuery(request, workspaceKey).queryKey,
+          botProfileQuery(workspaceKey).queryKey,
           updated,
         )
         onProfileSaved()
-        void client.invalidateQueries({ queryKey: ['machine'] })
+        void client.invalidateQueries({ queryKey: machineKey(workspaceKey) })
       }
       if (changes.instructions !== undefined) {
         await request(
@@ -48,7 +50,7 @@ export function saveBotSettingsMutation({
           'PATCH',
         )
         client.setQueryData(
-          botInstructionsQuery(request, workspaceKey).queryKey,
+          botInstructionsQuery(workspaceKey).queryKey,
           changes.instructions,
         )
       }
@@ -67,7 +69,7 @@ export function updateBotSkillMutation(
       request('bot/skills', { id, enabled }, 'PATCH'),
     onSuccess: () =>
       client.invalidateQueries({
-        queryKey: botSkillsQuery(request, workspaceKey).queryKey,
+        queryKey: botSkillsQuery(workspaceKey).queryKey,
       }),
   })
 }

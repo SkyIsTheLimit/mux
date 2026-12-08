@@ -1,5 +1,8 @@
 import { Alert, AlertTitle } from '@mux/ui/alert'
-import { PromptComposer, SendButton } from '@/features/workspace/components/prompt-composer'
+import {
+  PromptComposer,
+  SendButton,
+} from '@/features/workspace/components/prompt-composer'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ActivityWindow } from '../activity-window'
@@ -13,7 +16,7 @@ import { CodingAgentRunActivity } from './agent-run-activity'
 import { Spinner } from '@mux/ui/spinner'
 import { run as runSchema } from '@mux/protocol'
 import { useRef, useState } from 'react'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 
 export function RunActivity({
   id,
@@ -30,10 +33,10 @@ export function RunActivity({
   const [action, setAction] = useState<CodingRunPromptAction>('followUp')
   const [draft, setDraft] = useState('')
   const [model, setModel] = useState<string>()
-  const request = useWorkspaceRequest()
+  const { request, workspaceKey } = useWorkspaceClient()
   const client = useQueryClient()
   const { data: run, error } = useQuery({
-    queryKey: ['run', id],
+    queryKey: ['run', id, workspaceKey],
     queryFn: async ({ signal }) =>
       runSchema.parse(await request('runs/' + id, undefined, 'GET', signal)),
     refetchInterval: (q) => {
@@ -82,8 +85,8 @@ export function RunActivity({
       }))
     )
       return
-    void client.invalidateQueries({ queryKey: ['run', id] })
-    void client.invalidateQueries({ queryKey: ['activity'] })
+    void client.invalidateQueries({ queryKey: ['run', id, workspaceKey] })
+    void client.invalidateQueries({ queryKey: ['activity', workspaceKey] })
   }
   const controls = composerMode ? (
     <PromptComposer
@@ -120,11 +123,15 @@ export function RunActivity({
                   setContinuing(false)
                 }
                 setDraft('')
-                void client.invalidateQueries({ queryKey: ['run', id] })
                 void client.invalidateQueries({
-                  queryKey: ['run-transcript', id],
+                  queryKey: ['run', id, workspaceKey],
                 })
-                void client.invalidateQueries({ queryKey: ['activity'] })
+                void client.invalidateQueries({
+                  queryKey: ['run-transcript', id, workspaceKey],
+                })
+                void client.invalidateQueries({
+                  queryKey: ['activity', workspaceKey],
+                })
               }
               return ok
             }

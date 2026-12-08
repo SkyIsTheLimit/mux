@@ -18,7 +18,7 @@ import { UserMessageActivity } from '../user-message-activity'
 import { botRunActivity } from '@mux/protocol'
 import { RunStatusButton } from '../run-status-button'
 import { useQuery } from '@tanstack/react-query'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 
 const triggerLabel = {
   chat_message: 'Started by a chat message',
@@ -36,10 +36,10 @@ export function BotRunActivity({
   expanded: boolean
   onToggle: () => void
 }) {
-  const request = useWorkspaceRequest()
+  const { request, workspaceKey } = useWorkspaceClient()
   const detailsId = `activity-bot-run-${entry.id}`
   const detail = useQuery({
-    queryKey: ['bot-run-activity', entry.id, entry.status],
+    queryKey: ['bot-run-activity', entry.id, entry.status, workspaceKey],
     queryFn: async ({ signal }) =>
       botRunActivity.parse(
         await request(

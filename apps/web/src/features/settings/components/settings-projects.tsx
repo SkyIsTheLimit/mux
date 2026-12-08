@@ -1,16 +1,17 @@
-import type { Machine } from '@mux/protocol'
+import { useQuery } from '@tanstack/react-query'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
+import { machineQuery } from '@/features/workspace/queries/workspace-queries'
 import { Button } from '@mux/ui/button'
 import { Empty, EmptyHeader, EmptyTitle } from '@mux/ui/empty'
 
 export function SettingsProjects({
-  projects,
-  loading,
   onAddProject,
 }: {
-  projects: Machine['projects']
-  loading: boolean
   onAddProject: () => void
 }) {
+  const api = useWorkspaceClient()
+  const { data, isPending: loading } = useQuery(machineQuery(api))
+  const projects = data && (data.projects ?? [])
   if (!projects) {
     return loading ? (
       <p role="status">Loading projects…</p>

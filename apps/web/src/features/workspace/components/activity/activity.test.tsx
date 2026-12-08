@@ -12,7 +12,17 @@ import { Activity, BotRunActivity, CodingAgentActivity } from './index'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/features/workspace/hooks/use-workspace-request', () => ({
-  useWorkspaceRequest: () => request,
+  useActiveWorkspace: () => ({ workspaceKey: 'workspace-a' }),
+  useWorkspaceClient: () => ({ request, workspaceKey: 'workspace-a' }),
+}))
+vi.mock('@/features/workspace/server/read-workspace-resource', () => ({
+  readWorkspaceResource: ({
+    data,
+    signal,
+  }: {
+    data: { resource: string }
+    signal?: AbortSignal
+  }) => request(data.resource, undefined, 'GET', signal),
 }))
 
 it('selects one activity filter at a time and keeps it visible when nothing matches', async () => {

@@ -5,7 +5,17 @@ import { Activity } from '../activity'
 
 const request = vi.hoisted(() => vi.fn())
 vi.mock('@/features/workspace/hooks/use-workspace-request', () => ({
-  useWorkspaceRequest: () => request,
+  useActiveWorkspace: () => ({ workspaceKey: 'workspace-a' }),
+  useWorkspaceClient: () => ({ request, workspaceKey: 'workspace-a' }),
+}))
+vi.mock('@/features/workspace/server/read-workspace-resource', () => ({
+  readWorkspaceResource: ({
+    data,
+    signal,
+  }: {
+    data: { resource: string }
+    signal?: AbortSignal
+  }) => request(data.resource, undefined, 'GET', signal),
 }))
 
 it('opens a bot run with its recorded trigger, user message, and reply without coding controls', async () => {

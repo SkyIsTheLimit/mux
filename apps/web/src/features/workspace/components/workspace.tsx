@@ -1,13 +1,18 @@
-import { useState } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MachineContext } from '../hooks/machine-context'
+import { useActiveWorkspace } from '../hooks/use-workspace-request'
+import { useMachine } from '../hooks/use-machine'
 import { WorkspaceContent } from './workspace-content'
-import type { WorkspaceProps } from './workspace-content'
 
-export function Workspace(props: WorkspaceProps) {
-  const [queryClient] = useState(() => new QueryClient())
+export function Workspace() {
+  const { workspaceKey } = useActiveWorkspace()
+  return <WorkspaceState key={workspaceKey} />
+}
+
+function WorkspaceState() {
+  const machine = useMachine()
   return (
-    <QueryClientProvider client={queryClient}>
-      <WorkspaceContent {...props} />
-    </QueryClientProvider>
+    <MachineContext value={machine}>
+      <WorkspaceContent />
+    </MachineContext>
   )
 }

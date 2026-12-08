@@ -8,7 +8,17 @@ import { Artifacts } from './artifacts'
 
 const request = vi.fn()
 vi.mock('@/features/workspace/hooks/use-workspace-request', () => ({
-  useWorkspaceRequest: () => request,
+  useActiveWorkspace: () => ({ workspaceKey: 'workspace-a' }),
+  useWorkspaceClient: () => ({ request, workspaceKey: 'workspace-a' }),
+}))
+vi.mock('@/features/workspace/server/read-workspace-resource', () => ({
+  readWorkspaceResource: ({
+    data,
+    signal,
+  }: {
+    data: { resource: string }
+    signal?: AbortSignal
+  }) => request(data.resource, undefined, 'GET', signal),
 }))
 
 const files: ArtifactRecord[] = [

@@ -15,13 +15,11 @@ import {
 import { BotSettingsEditor } from './bot-settings-editor'
 
 export function BotInstructions({
-  workspaceKey,
   mobile,
   open,
   onOpenChange,
   trigger,
 }: {
-  workspaceKey: string
   mobile: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -29,10 +27,7 @@ export function BotInstructions({
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const editor = open && (
-    <BotSettingsEditor
-      workspaceKey={workspaceKey}
-      onClose={() => onOpenChange(false)}
-    />
+    <BotSettingsEditor onClose={() => onOpenChange(false)} />
   )
   if (mobile)
     return (

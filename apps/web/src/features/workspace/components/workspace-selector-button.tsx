@@ -1,3 +1,4 @@
+import { useActiveWorkspace } from '../hooks/use-workspace-request'
 import { CheckIcon, ChevronUpIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -31,14 +32,11 @@ import { authClient } from '@/lib/auth-client'
 import { selectWorkspace } from '../server/workspace-actions'
 
 export function WorkspaceSelectorButton({
-  active,
-  workspaces,
   onClear,
 }: {
-  active: string
-  workspaces: { id: string; name: string }[]
   onClear?: () => Promise<void>
 }) {
+  const { workspaceKey: active, workspaces } = useActiveWorkspace()
   const [dialog, setDialog] = useState<'new' | 'clear'>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')

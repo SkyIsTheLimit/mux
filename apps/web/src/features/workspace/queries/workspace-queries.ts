@@ -1,42 +1,59 @@
+import { readWorkspaceResource } from '@/features/workspace/server/read-workspace-resource'
 import { queryOptions } from '@tanstack/react-query'
 import { artifact, machine, session } from '@mux/protocol'
-import type { Machine } from '@mux/protocol'
+import { loadWorkspace } from '../server/load-machine'
 import type { hubClientForWorkspace } from '@/lib/hub-client-for-workspace'
 
-type Request = ReturnType<typeof hubClientForWorkspace>['request']
+export const machineKey = (workspaceKey: string) =>
+  ['machine', workspaceKey] as const
 
-export const machineQueryKey = ['machine'] as const
+export const workspaceQuery = queryOptions({
+  queryKey: ['workspace'] as const,
+  queryFn: async ({ client }) => {
+    const { snapshot, ...workspace } = await loadWorkspace()
+    client.setQueryData(machineKey(workspace.workspaceKey), snapshot)
+    return workspace
+  },
+  staleTime: Infinity,
+  retry: false,
+})
 
-export function machineQuery(request: Request, initialConnection?: Machine) {
+export function machineQuery({ workspaceKey, request }: ReturnType<typeof hubClientForWorkspace>) {
   return queryOptions({
-    queryKey: machineQueryKey,
+    queryKey: machineKey(workspaceKey),
     queryFn: async ({ signal }) =>
       machine.parse(await request('', undefined, 'GET', signal)),
-    initialData: initialConnection,
-    retry: false,
     staleTime: 1500,
-    refetchInterval: 1500,
+    retry: false,
   })
 }
 
-export function activityQuery(request: Request) {
+export function activityQuery(workspaceKey: string) {
   return queryOptions({
-    queryKey: ['activity'],
+    queryKey: ['activity', workspaceKey],
     queryFn: async ({ signal }) =>
-      session
-        .array()
-        .parse(await request('activity', undefined, 'GET', signal)),
+      session.array().parse(
+        await readWorkspaceResource({
+          data: { workspaceKey, resource: 'activity' },
+          signal,
+        }),
+      ),
+    staleTime: 3000,
     refetchInterval: 3000,
   })
 }
 
-export function artifactsQuery(request: Request) {
+export function artifactsQuery(workspaceKey: string) {
   return queryOptions({
-    queryKey: ['artifacts'],
+    queryKey: ['artifacts', workspaceKey],
     queryFn: async ({ signal }) =>
-      artifact
-        .array()
-        .parse(await request('artifacts', undefined, 'GET', signal)),
+      artifact.array().parse(
+        await readWorkspaceResource({
+          data: { workspaceKey, resource: 'artifacts' },
+          signal,
+        }),
+      ),
+    staleTime: 3000,
     refetchInterval: 3000,
   })
 }

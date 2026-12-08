@@ -4,7 +4,7 @@ import { rawRunSessionPage } from '@mux/protocol'
 import type { Run } from '@mux/protocol'
 import type { RefObject } from 'react'
 import { ChatMarkdown } from '@mux/core/chats/components'
-import { useWorkspaceRequest } from '@/features/workspace/hooks/use-workspace-request'
+import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 import { EventActivity } from '../event-activity'
 import { RunTraceGroup } from '../run-trace-group'
 import { RunTraceStep } from '../run-trace-step'
@@ -25,9 +25,10 @@ export function CodingAgentRunActivity({
   run: Run
   scrollRef: RefObject<HTMLDivElement | null>
 }) {
-  const request = useWorkspaceRequest()
+  const { request, workspaceKey } = useWorkspaceClient()
   return (
     <CodingRunTranscript
+      queryKey={['run-transcript', run.id, workspaceKey]}
       run={run}
       scrollRef={scrollRef}
       renderers={renderers}

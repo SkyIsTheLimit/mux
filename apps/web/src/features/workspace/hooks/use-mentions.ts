@@ -6,7 +6,10 @@ import {
   moveMentions,
   shiftMentions,
 } from '../components/prompt-composer/mentions'
-import type { MentionOption, PromptMention } from '../components/prompt-composer/mentions'
+import type {
+  MentionOption,
+  PromptMention,
+} from '../components/prompt-composer/mentions'
 
 export function useMentions({
   value,

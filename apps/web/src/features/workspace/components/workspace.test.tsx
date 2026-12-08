@@ -8,13 +8,25 @@ import {
 } from '@testing-library/react'
 import type { Machine, Task } from '@mux/protocol'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { machineKey, workspaceQuery } from '../queries/workspace-queries'
 import { Workspace } from './workspace'
 
-vi.mock('@tanstack/react-router', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  getRouteApi: () => ({
-    useLoaderData: () => ({ workspaceKey: 'workspace-a' }),
-  }),
+vi.mock('@/features/workspace/server/read-workspace-resource', () => ({
+  async readWorkspaceResource({
+    data,
+    signal,
+  }: {
+    data: { resource: string; workspaceKey: string }
+    signal?: AbortSignal
+  }) {
+    const response = await fetch('/api/workspace/' + data.resource, {
+      method: 'GET',
+      headers: { 'X-Mux-Workspace': data.workspaceKey },
+      signal,
+    })
+    return response.json()
+  },
 }))
 
 const snapshot: Machine = {
@@ -24,9 +36,20 @@ const snapshot: Machine = {
   chat: { messages: [], tasks: [], pending: false, error: '' },
 }
 
-function openWorkspace(workspaceKey = 'workspace-a') {
+function openWorkspace(
+  workspaceKey = 'workspace-a',
+  initial: Machine | null = snapshot,
+) {
+  const client = new QueryClient()
+  client.setQueryData(workspaceQuery.queryKey, () => ({
+    workspaceKey,
+    workspaces: [],
+  }))
+  if (initial) client.setQueryData(machineKey(workspaceKey), initial)
   return render(
-    <Workspace workspaceKey={workspaceKey} initialConnection={snapshot} />,
+    <QueryClientProvider client={client}>
+      <Workspace />
+    </QueryClientProvider>,
   )
 }
 
@@ -85,7 +108,7 @@ it('updates Projects when the initial workspace request fails', async () => {
   vi.stubGlobal('fetch', (url: string) =>
     url === '/api/workspace/' ? promise : Promise.resolve(Response.json({})),
   )
-  render(<Workspace workspaceKey="workspace-a" />)
+  openWorkspace('workspace-a', null)
   fireEvent.click(screen.getByRole('button', { name: 'More options' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
   fireEvent.click(await screen.findByRole('tab', { name: 'Projects' }))
@@ -159,12 +182,7 @@ it.each([
       return new Response(null, { status: 404 })
     })
     vi.stubGlobal('fetch', fetchMachine)
-    render(
-      <Workspace
-        workspaceKey="workspace-a"
-        initialConnection={{ ...snapshot, chat }}
-      />,
-    )
+    openWorkspace('workspace-a', { ...snapshot, chat })
     if (layout === 'Kanban') {
       fireEvent.click(screen.getByRole('button', { name: 'Board' }))
     }
@@ -175,10 +193,7 @@ it.each([
 
     expect(fetchMachine).toHaveBeenCalledWith(
       buildUrl,
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ taskId: task.id }),
-      }),
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ taskId: task.id }) }),
     )
     expect(
       screen.getByRole('tab', { name: 'Tasks' }).getAttribute('aria-selected'),
@@ -372,12 +387,7 @@ it('links a composer to a worktree, remembers it per workspace, and sends unlink
       : Promise.resolve(Response.json(initialConnection)),
   )
   const open = (workspaceKey = 'workspace-a') =>
-    render(
-      <Workspace
-        workspaceKey={workspaceKey}
-        initialConnection={initialConnection}
-      />,
-    )
+    openWorkspace(workspaceKey, initialConnection)
   const button = () => screen.getByRole('button', { name: 'Link project' })
   const picker = () => screen.queryByRole('group', { name: 'Linked project' })
   const worktree = () =>
@@ -461,12 +471,7 @@ it('sends without a bot picker and can still ask a bot about a saved message', a
     return Response.json({ ...snapshot, chat })
   })
   vi.stubGlobal('fetch', fetchMachine)
-  render(
-    <Workspace
-      workspaceKey="workspace-a"
-      initialConnection={{ ...snapshot, chat: { ...chat } }}
-    />,
-  )
+  openWorkspace('workspace-a', { ...snapshot, chat: { ...chat } })
 
   expect(screen.queryByRole('button', { name: /Bot reply/ })).toBeNull()
   typeDraft('Review this')
@@ -665,12 +670,7 @@ it('restores structured mentions after reload and blocks sending if a bot is no 
       : Response.json({ ...snapshot, chat }),
   )
   vi.stubGlobal('fetch', fetchMachine)
-  const draft = render(
-    <Workspace
-      workspaceKey="workspace-a"
-      initialConnection={{ ...snapshot, chat }}
-    />,
-  )
+  const draft = openWorkspace('workspace-a', { ...snapshot, chat })
 
   expect(screen.queryByRole('listbox')).toBeNull()
   typeDraft('  📦 @')
@@ -691,18 +691,13 @@ it('restores structured mentions after reload and blocks sending if a bot is no 
   typeDraft(text)
   draft.unmount()
 
-  const unavailable = render(
-    <Workspace
-      workspaceKey="workspace-a"
-      initialConnection={{
-        ...snapshot,
-        chat: {
-          ...chat,
-          responders: { bots: chat.responders.bots.slice(0, 1) },
-        },
-      }}
-    />,
-  )
+  const unavailable = openWorkspace('workspace-a', {
+    ...snapshot,
+    chat: {
+      ...chat,
+      responders: { bots: chat.responders.bots.slice(0, 1) },
+    },
+  })
   expect(composer().value).toBe(text)
   expect(
     screen.getByText(
@@ -714,12 +709,7 @@ it('restores structured mentions after reload and blocks sending if a bot is no 
   ).toBe(true)
   unavailable.unmount()
 
-  render(
-    <Workspace
-      workspaceKey="workspace-a"
-      initialConnection={{ ...snapshot, chat }}
-    />,
-  )
+  openWorkspace('workspace-a', { ...snapshot, chat })
   expect(composer().value).toBe(text)
   sendDraft()
   await waitFor(() =>

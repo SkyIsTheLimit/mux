@@ -4,14 +4,17 @@ import {
   PromptComposer,
   SendButton,
 } from '@/features/workspace/components/prompt-composer'
-import { LinkProjectButton, LinkedProjectSelector } from '@/features/projects/components'
+import {
+  LinkProjectButton,
+  LinkedProjectSelector,
+} from '@/features/projects/components'
 import { useProjectLink } from '@/features/projects/hooks/use-project-link'
 import { useEffect, useRef, useState } from 'react'
 
 import { AskBotButton } from '@/features/workspace/components/chat/ask-bot-button'
 import { Button } from '@mux/ui/button'
 import { CircleAlertIcon } from 'lucide-react'
-import type { Machine } from '@mux/protocol'
+import { useActiveWorkspace } from '@/features/workspace/hooks/use-workspace-request'
 import { MuxAvatar } from './mux-avatar'
 import { ProjectBrowser } from '../../projects/components/project-browser'
 import { Spinner } from '@mux/ui/spinner'
@@ -19,21 +22,12 @@ import { WorkspacePanel } from './workspace-panel'
 import { WorkspaceSelectorButton } from './workspace-selector-button'
 import { WorkspaceSettingsMenu } from '@/features/settings/components/workspace-settings-menu'
 import { useChatDraft } from '@/features/workspace/hooks/use-chat-draft'
-import { useMachine } from '../hooks/use-machine'
+import { useWorkspaceMachine } from '../hooks/machine-context'
 import { useMobile } from '../hooks/use-mobile'
 import { useVisualViewport } from '../hooks/use-visual-viewport'
 
-export type WorkspaceProps = {
-  workspaceKey: string
-  initialConnection?: Machine
-  workspaces?: { id: string; name: string }[]
-}
-
-export function WorkspaceContent({
-  workspaceKey,
-  initialConnection,
-  workspaces,
-}: WorkspaceProps) {
+export function WorkspaceContent() {
+  const { workspaceKey } = useActiveWorkspace()
   const mobile = useMobile()
   const [projectsOpen, setProjectsOpen] = useState(false)
   const projectBrowserTrigger = useRef<HTMLButtonElement>(null)
@@ -41,22 +35,16 @@ export function WorkspaceContent({
   const { draft, draftMentions, setDraft, clearSentDraft } =
     useChatDraft(workspaceKey)
   useVisualViewport()
-  const machine = useMachine(initialConnection)
+  const machine = useWorkspaceMachine()
   const {
-    build,
     clearChat,
     connection,
-    control,
-    createTask,
     dismissError,
-    edit,
     error,
     loading,
-    remove,
     send,
     sending,
     sendingChat,
-    sentMessageId,
   } = machine
   const link = useProjectLink(workspaceKey)
   const projects = connection?.projects ?? []
@@ -91,9 +79,6 @@ export function WorkspaceContent({
     return (
       <WorkspaceSettingsMenu
         presentation={presentation}
-        loadingProjects={loading}
-        projects={connection && projects}
-        satellites={connection?.machines}
         onAddProject={openProjectBrowser}
       />
     )
@@ -131,11 +116,7 @@ export function WorkspaceContent({
           </Alert>
         )}
         <WorkspacePanel
-          connection={connection}
           desktopSettings={settingsMenu('dialog')}
-          sending={sending}
-          sentMessageId={sentMessageId}
-          actions={{ build, createTask, edit, remove, control }}
           chatHeader={
             <header
               data-chat-edge="top"
@@ -143,7 +124,6 @@ export function WorkspaceContent({
             >
               <MuxAvatar
                 pending={sendingChat || chat?.pending}
-                workspaceKey={workspaceKey}
                 mobile={mobile === true}
               />
               {mobile !== false && (
@@ -219,13 +199,9 @@ export function WorkspaceContent({
                 <div className="absolute inset-x-2 bottom-2 flex justify-between">
                   <div className="flex min-w-0 items-center gap-1">
                     <AttachmentsButton disabled />
-                    {workspaces && (
-                      <WorkspaceSelectorButton
-                        active={workspaceKey}
-                        workspaces={workspaces}
-                        onClear={chat?.messages.length ? clearChat : undefined}
-                      />
-                    )}
+                    <WorkspaceSelectorButton
+                      onClear={chat?.messages.length ? clearChat : undefined}
+                    />
                   </div>
                   <div className="flex gap-1">
                     <LinkProjectButton

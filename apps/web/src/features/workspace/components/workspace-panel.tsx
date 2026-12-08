@@ -5,12 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@mux/ui/dialog'
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerTitle,
-} from '@mux/ui/drawer'
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@mux/ui/drawer'
 import { NewTaskForm, TaskEditor } from '@mux/core/tasks/components'
 import { workspaceTabIcons, workspaceTabs } from '../workspace-tabs'
 
@@ -18,8 +13,9 @@ import { Activity } from '@/features/workspace/components/activity'
 import { Button } from '@mux/ui/button'
 import { Chat } from '@/features/workspace/components/chat/chat'
 import type { ReactNode } from 'react'
-import type { Control, Machine, NewTask, Task, TaskEdit } from '@mux/protocol'
+import type { Task } from '@mux/protocol'
 import type { WorkspaceTab } from '../workspace-tabs'
+import { useWorkspaceMachine } from '../hooks/machine-context'
 import { WorkspaceViews } from './workspace-views'
 import { XIcon } from 'lucide-react'
 import { cn } from '@mux/ui/utils'
@@ -28,24 +24,10 @@ import { useMobile } from '../hooks/use-mobile'
 import { useState } from 'react'
 
 export function WorkspacePanel({
-  connection,
-  sending,
-  sentMessageId,
-  actions,
   chatHeader,
   desktopSettings,
   composer,
 }: {
-  connection?: Pick<Machine, 'chat' | 'projects'>
-  sending: boolean
-  sentMessageId?: string
-  actions: {
-    build: (id: string, targetId?: string) => Promise<boolean>
-    createTask: (input: NewTask) => Promise<void>
-    edit: (id: string, input: TaskEdit) => Promise<void>
-    remove: (id: string) => Promise<void>
-    control: (id: string, input: Control) => Promise<boolean>
-  }
   chatHeader: ReactNode
   desktopSettings: ReactNode
   composer: ReactNode
@@ -55,7 +37,16 @@ export function WorkspacePanel({
   const [sheet, setSheet] = useState(false)
   const [layout, setLayout] = useState<'list' | 'board'>('list')
   const [editingId, setEditingId] = useState<string>()
-  const { build, edit, remove, createTask, control } = actions
+  const {
+    connection,
+    sending,
+    sentMessageId,
+    build,
+    edit,
+    remove,
+    createTask,
+    control,
+  } = useWorkspaceMachine()
   const close = () => setEditingId(undefined)
   const creating = editingId === 'new'
   const title = creating ? 'New Task' : 'Edit task'

@@ -1,10 +1,7 @@
+import { readWorkspaceResource } from '@/features/workspace/server/read-workspace-resource'
 import { queryOptions } from '@tanstack/react-query'
-import type { hubClientForWorkspace } from '@/lib/hub-client-for-workspace'
-
-type Request = ReturnType<typeof hubClientForWorkspace>['request']
 
 export type Profile = { name: string; title: string }
-
 export type Skill = {
   id: string
   name: string
@@ -13,37 +10,51 @@ export type Skill = {
   enabled: boolean
 }
 
-export function botProfileQuery(request: Request, workspaceKey: string) {
+export function botProfileQuery(workspaceKey: string) {
   return queryOptions({
-    queryKey: ['bot-profile', workspaceKey] as const,
+    queryKey: ['bot-profile', workspaceKey],
     queryFn: async ({ signal }): Promise<Profile> => {
-      const data = await request('bot/profile', undefined, 'GET', signal)
+      const data = await readWorkspaceResource({
+        data: { workspaceKey, resource: 'bot/profile' },
+        signal,
+      })
       if (typeof data?.name !== 'string' || typeof data?.title !== 'string')
         throw new Error('The Hub did not return a bot profile.')
       return data
     },
+    staleTime: 30_000,
     retry: false,
   })
 }
 
-export function botInstructionsQuery(request: Request, workspaceKey: string) {
+export function botInstructionsQuery(workspaceKey: string) {
   return queryOptions({
-    queryKey: ['bot-instructions', workspaceKey] as const,
+    queryKey: ['bot-instructions', workspaceKey],
     queryFn: async ({ signal }): Promise<string> => {
-      const data = await request('bot/instructions', undefined, 'GET', signal)
+      const data = await readWorkspaceResource({
+        data: { workspaceKey, resource: 'bot/instructions' },
+        signal,
+      })
       if (typeof data?.text !== 'string')
         throw new Error('The Hub did not return bot instructions.')
       return data.text
     },
+    staleTime: 30_000,
     retry: false,
   })
 }
 
-export function botSkillsQuery(request: Request, workspaceKey: string) {
+export function botSkillsQuery(workspaceKey: string) {
   return queryOptions({
-    queryKey: ['bot-skills', workspaceKey] as const,
+    queryKey: ['bot-skills', workspaceKey],
     queryFn: async ({ signal }): Promise<Skill[]> =>
-      (await request('bot/skills', undefined, 'GET', signal)).skills,
+      (
+        await readWorkspaceResource({
+          data: { workspaceKey, resource: 'bot/skills' },
+          signal,
+        })
+      ).skills,
+    staleTime: 30_000,
     retry: false,
   })
 }
