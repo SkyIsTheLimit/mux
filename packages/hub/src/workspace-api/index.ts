@@ -10,7 +10,7 @@ import { chatRoutes } from './chat-routes.ts'
 import { noCache } from './context.ts'
 import type { WorkspaceApi } from './context.ts'
 import { projectRoutes } from './project-routes.ts'
-import { taskRoutes } from './task-routes.ts'
+import { pluginRoutes } from './plugin-routes.ts'
 
 export function workspaceFailure(cause: unknown) {
   if (cause instanceof GatewayRejected)
@@ -23,7 +23,7 @@ export function workspaceFailure(cause: unknown) {
 }
 
 export const workspaceApi = new Hono<WorkspaceApi>({ strict: false })
-  .basePath('/api/machine')
+  .basePath('/api/workspace')
   .onError(workspaceFailure)
   .notFound((c) => c.json({ error: 'Not found.' }, 404))
   .use('*', async (c, next) => {
@@ -41,6 +41,6 @@ export const workspaceApi = new Hono<WorkspaceApi>({ strict: false })
   .route('/', botInstructionsRoutes)
   .route('/', botSkillsRoutes)
   .route('/', botProfileRoutes)
-  .route('/', taskRoutes)
+  .route('/', pluginRoutes)
   .route('/', projectRoutes)
   .route('/', activityRoutes)

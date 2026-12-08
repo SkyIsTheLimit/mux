@@ -38,7 +38,7 @@ test('skill selections create new configuration revisions through the Workspace 
   t.after(() => service.dispose())
   const request = (body?: { id: string; enabled: boolean }) =>
     workspaceApi.request(
-      '/api/machine/bot/skills',
+      '/api/workspace/bot/skills',
       body && {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./workspace-tools": "./src/workspace-tools.ts",
     "./internal-plugin": "./src/internal-plugin.ts",
     "./tasks/components": "./src/tasks/components/index.ts",
     "./tasks/db": "./src/tasks/db/index.ts",

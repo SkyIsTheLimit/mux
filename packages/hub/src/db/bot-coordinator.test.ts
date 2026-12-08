@@ -112,7 +112,7 @@ test('workspace API routes, steers, and asks bots within the chat', async (t) =>
 
   const request = (path: string, method = 'GET', data?: object) =>
     workspaceApi.request(
-      '/api/machine/' + path,
+      '/api/workspace/' + path,
       {
         method,
         ...(data && {

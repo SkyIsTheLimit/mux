@@ -34,7 +34,7 @@ test('bot profile saves its name and title and keeps the chat display name in sy
   t.after(() => service.dispose())
   const request = (profile?: { name: string; title: string }) =>
     workspaceApi.request(
-      '/api/machine/bot/profile',
+      '/api/workspace/bot/profile',
       profile && {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

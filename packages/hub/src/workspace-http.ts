@@ -31,7 +31,7 @@ export const workspaceHttp = new Hono()
       ? c.json(result)
       : c.json({ error: 'This workspace does not exist.' }, 404)
   })
-  .on(['GET', 'POST', 'PATCH', 'DELETE'], '/api/machine/*', async (c) => {
+  .on(['GET', 'POST', 'PATCH', 'DELETE'], '/api/workspace/*', async (c) => {
     const access = await getWorkspaceAccess(c.req.raw)
     if (access.status !== 200)
       return c.json({ error: 'Sign in to access Mux.' }, access.status)

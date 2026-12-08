@@ -452,7 +452,7 @@ test(
       mux("hub", ["hub", "configure", "--hub-url", changedOrigin]),
       /hub stop before changing addresses/,
     );
-    assert.equal((await fetch(origin + "/api/machine")).status, 401);
+    assert.equal((await fetch(origin + "/api/workspace")).status, 401);
     const publicRegistration = await fetch(origin + "/api/auth/sign-up/email", {
       method: "POST",
       headers: { origin, "Content-Type": "application/json" },
@@ -480,7 +480,7 @@ test(
       404,
     );
     assert.equal((await fetch(hubOrigin + "/internal/satellites")).status, 404);
-    assert.equal((await fetch(hubOrigin + "/api/machine")).status, 404);
+    assert.equal((await fetch(hubOrigin + "/api/workspace")).status, 404);
     assert.equal(
       (await fetch(hubOrigin + "/api/satellite/install/install.sh")).status,
       401,
@@ -512,7 +512,7 @@ test(
       assert.doesNotMatch(lanCookie, /; Secure/i);
       assert.equal(
         (
-          await fetch(anotherOrigin + "/api/machine", {
+          await fetch(anotherOrigin + "/api/workspace", {
             headers: { cookie: lanCookie.split(";")[0] },
           })
         ).status,
@@ -534,7 +534,7 @@ test(
     }));
     await writeFile(join(pluginDraft, "skills", "review.md"), "Review the fixture.");
     const readPluginSkill = async () => {
-      const response = await fetch(origin + "/api/machine/bot/skills", { headers: auth });
+      const response = await fetch(origin + "/api/workspace/bot/skills", { headers: auth });
       assert.equal(response.status, 200);
       const { skills } = await response.json() as { skills: { id: string; enabled: boolean }[] };
       return skills.find(({ id }) => id === "plugin:fixture-skill/review");
@@ -552,11 +552,11 @@ test(
     assert.doesNotMatch(workspaceHtml, /Sign in to Mux/);
     if (dev) assert.match(workspaceHtml, /Dev Workspace/);
     const workspace = () =>
-      fetch(origin + "/api/machine", { headers: auth })
+      fetch(origin + "/api/workspace", { headers: auth })
         .then((result) => result.json())
         .then((data) => machine.parse(data));
     const submit = (suffix: string, body?: object) =>
-      fetch(origin + "/api/machine/" + suffix, {
+      fetch(origin + "/api/workspace/" + suffix, {
         method: "POST",
         headers: auth,
         body: JSON.stringify(body ?? {}),
@@ -617,7 +617,7 @@ test(
     );
 
     assert.ok(sawSteer, "The model did not receive the steering message.");
-    const botActivity = await fetch(origin + "/api/machine/activity", {
+    const botActivity = await fetch(origin + "/api/workspace/activity", {
       headers: auth,
     }).then((response) => response.json());
     assert.equal(
@@ -694,7 +694,7 @@ test(
       return /Satellites:\s+Fixture Satellite: Connected/.test(overview);
     }, "The same Satellite did not reconnect after restart.");
     assert.equal(
-      (await fetch(origin + "/api/machine", { headers: auth })).status,
+      (await fetch(origin + "/api/workspace", { headers: auth })).status,
       200,
     );
 
@@ -736,7 +736,7 @@ test(
       ),
       "Collect the result.",
     );
-    const catalog = await fetch(origin + "/api/machine/workers/custom", {
+    const catalog = await fetch(origin + "/api/workspace/workers/custom", {
       headers: auth,
     });
     assert.equal(catalog.status, 200);
@@ -770,7 +770,7 @@ test(
       async () => !(await workspace()).online,
       "The Hub still sees a stopped Satellite as online.",
     );
-    const created = await submit("tasks", {
+    const created = await submit("plugins/core/tools/task_create", {
       title: "Fixture coding job",
       description: "Run the fixture tool once.",
       projectId: selected,
@@ -827,7 +827,7 @@ test(
     assert.deepEqual(await eventExit, [0, null]);
     await startHub();
     const readRun = () =>
-      fetch(origin + "/api/machine/runs/" + queued.id, { headers: auth })
+      fetch(origin + "/api/workspace/runs/" + queued.id, { headers: auth })
         .then((response) => response.json())
         .then((data) => run.parse(data));
     assert.equal((await readRun()).status, "queued");
@@ -885,7 +885,7 @@ test(
     }, "The bot did not respond to the coding completion.");
     assert.equal(state.chat?.tasks[0].status, "in_progress");
     const files = await until(async () => {
-      const items = await fetch(origin + "/api/machine/artifacts", {
+      const items = await fetch(origin + "/api/workspace/artifacts", {
         headers: auth,
       }).then((response) => response.json());
       return items.length ? items : undefined;
@@ -893,7 +893,7 @@ test(
     assert.equal(files.length, 1);
     assert.equal(
       await (
-        await fetch(origin + "/api/machine/artifacts/" + files[0].id, {
+        await fetch(origin + "/api/workspace/artifacts/" + files[0].id, {
           headers: auth,
         })
       ).text(),
@@ -910,7 +910,7 @@ test(
     );
     assert.ok(native);
     const modelResponse = await fetch(
-      origin + "/api/machine/runs/" + queued.id + "/models",
+      origin + "/api/workspace/runs/" + queued.id + "/models",
       { headers: auth },
     );
     assert.equal(modelResponse.status, 200);
@@ -918,7 +918,7 @@ test(
     assert.equal(modelCatalog.defaultModel, "fixture/local");
     assert.ok(modelCatalog.models.some(({ id }) => id === "fixture/local"));
     const rawSessionUrl =
-      origin + "/api/machine/runs/" + queued.id + "/session?format=raw&offset=";
+      origin + "/api/workspace/runs/" + queued.id + "/session?format=raw&offset=";
     assert.equal((await fetch(rawSessionUrl + "0")).status, 401);
     const rawSession = await until(async () => {
       const response = await fetch(rawSessionUrl + "0", { headers: auth });
@@ -947,7 +947,7 @@ test(
       );
     }
 
-    const second = await submit("tasks", {
+    const second = await submit("plugins/core/tools/task_create", {
       title: "Control fixture",
       description: "Stop the second task.",
       projectId: selected,
@@ -959,7 +959,7 @@ test(
           ?.satelliteOnline,
       "The task did not see its assigned Satellite online.",
     );
-    const played = await submit("tasks/" + secondTask + "/build");
+    const played = await submit("plugins/core/tools/task_start", { taskId: secondTask });
     assert.equal(played.status, 201, await played.clone().text());
     const secondRun = run.parse(await played.json());
     assert.equal(
@@ -980,7 +980,7 @@ test(
     );
     await until(async () => {
       const response = await fetch(
-        origin + "/api/machine/runs/" + secondRun.id,
+        origin + "/api/workspace/runs/" + secondRun.id,
         { headers: auth },
       );
       return run.parse(await response.json()).status === "stopped";
