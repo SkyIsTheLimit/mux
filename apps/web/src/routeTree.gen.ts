@@ -9,14 +9,15 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as SigninRouteImport } from './routes/signin'
+import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
-import { Route as ApiMachineSplatRouteImport } from './routes/api.machine.$'
+import { Route as ApiWorkspaceSplatRouteImport } from './routes/api.workspace.$'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InviteRoute = InviteRouteImport.update({
@@ -24,58 +25,80 @@ const InviteRoute = InviteRouteImport.update({
   path: '/invite',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SigninRoute = SigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiMachineSplatRoute = ApiMachineSplatRouteImport.update({
-  id: '/api/machine/$',
-  path: '/api/machine/$',
+const ApiWorkspaceSplatRoute = ApiWorkspaceSplatRouteImport.update({
+  id: '/api/workspace/$',
+  path: '/api/workspace/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof AuthenticatedIndexRoute
   '/invite': typeof InviteRoute
+  '/signin': typeof SigninRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/machine/$': typeof ApiMachineSplatRoute
+  '/api/workspace/$': typeof ApiWorkspaceSplatRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
   '/invite': typeof InviteRoute
+  '/signin': typeof SigninRoute
+  '/': typeof AuthenticatedIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/machine/$': typeof ApiMachineSplatRoute
+  '/api/workspace/$': typeof ApiWorkspaceSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/invite': typeof InviteRoute
+  '/signin': typeof SigninRoute
+  '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/machine/$': typeof ApiMachineSplatRoute
+  '/api/workspace/$': typeof ApiWorkspaceSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/invite' | '/api/auth/$' | '/api/machine/$'
+  fullPaths: '/' | '/invite' | '/signin' | '/api/auth/$' | '/api/workspace/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/invite' | '/api/auth/$' | '/api/machine/$'
-  id: '__root__' | '/' | '/invite' | '/api/auth/$' | '/api/machine/$'
+  to: '/invite' | '/signin' | '/' | '/api/auth/$' | '/api/workspace/$'
+  id:
+    | '__root__'
+    | '/_authenticated'
+    | '/invite'
+    | '/signin'
+    | '/_authenticated/'
+    | '/api/auth/$'
+    | '/api/workspace/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   InviteRoute: typeof InviteRoute
+  SigninRoute: typeof SigninRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  ApiMachineSplatRoute: typeof ApiMachineSplatRoute
+  ApiWorkspaceSplatRoute: typeof ApiWorkspaceSplatRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invite': {
@@ -85,6 +108,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/signin': {
+      id: '/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof SigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/': {
+      id: '/_authenticated/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -92,21 +129,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/machine/$': {
-      id: '/api/machine/$'
-      path: '/api/machine/$'
-      fullPath: '/api/machine/$'
-      preLoaderRoute: typeof ApiMachineSplatRouteImport
+    '/api/workspace/$': {
+      id: '/api/workspace/$'
+      path: '/api/workspace/$'
+      fullPath: '/api/workspace/$'
+      preLoaderRoute: typeof ApiWorkspaceSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   InviteRoute: InviteRoute,
+  SigninRoute: SigninRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
-  ApiMachineSplatRoute: ApiMachineSplatRoute,
+  ApiWorkspaceSplatRoute: ApiWorkspaceSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

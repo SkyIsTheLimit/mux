@@ -83,13 +83,17 @@ checkSources(
 const coreImport = /^@mux\/core(?:\/|$)/;
 checkSources(
   resolve(root, "apps/web/src"),
-  (name) => coreImport.test(name) && !name.endsWith("/components"),
+  (name, _folder, typeOnly) =>
+    coreImport.test(name) &&
+    !name.endsWith("/components") &&
+    !(typeOnly && name === "@mux/core/workspace-tools"),
 );
 checkSources(
   resolve(root, "packages/hub/src"),
   (name) =>
     coreImport.test(name) &&
     name !== "@mux/core/internal-plugin" &&
+    name !== "@mux/core/workspace-tools" &&
     !/\/(db|server)$/.test(name),
 );
 

@@ -47,7 +47,7 @@ export async function startWebProcess(
     await exited
   }
   try {
-    const probe = `http://127.0.0.1:${port}/api/machine`
+    const probe = `http://127.0.0.1:${port}/api/workspace`
     await Promise.race([
       exited.then(() => {
         throw new Error('Web BFF stopped during startup.')

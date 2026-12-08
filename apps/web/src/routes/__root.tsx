@@ -1,14 +1,21 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import type { QueryClient } from '@tanstack/react-query'
+import {
+  HeadContent,
+  Scripts,
+  createRootRouteWithContext,
+} from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
-import { AppearanceContext } from '@/features/user-preferences/appearance-context'
-import { loadAppearance } from '@/features/user-preferences/load-appearance'
-import { useAppearance } from '@/features/user-preferences/use-appearance'
+import { AppearanceContext } from '@/features/settings/hooks/appearance-context'
+import { loadAppearance } from '@/features/settings/server/load-appearance'
+import { useAppearance } from '@/features/settings/hooks/use-appearance'
 import appLogo from '@/assets/app-logo.svg?url&no-inline'
 
 import appCss from '../styles.css?url'
 
-export const Route = createRootRoute({
+type RouterContext = { queryClient: QueryClient }
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

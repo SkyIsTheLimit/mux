@@ -13,10 +13,12 @@ import { RunSession } from './run-session.tsx'
 
 export function CodingAgentRunActivity({
   run,
+  queryKey = ['run-transcript', run.id],
   scrollRef,
   loadPage,
   renderers,
 }: {
+  queryKey?: readonly string[]
   run: Run
   scrollRef: RefObject<HTMLDivElement | null>
   loadPage: (
@@ -29,7 +31,7 @@ export function CodingAgentRunActivity({
   const { TraceGroup } = renderers
   const live = run.status === 'running' || run.status === 'queued'
   const session = useInfiniteQuery({
-    queryKey: ['run-transcript', run.id],
+    queryKey,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => loadPage(run.id, pageParam, signal),
     getNextPageParam: (page) => page?.next ?? undefined,

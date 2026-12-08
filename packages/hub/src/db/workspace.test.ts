@@ -249,11 +249,11 @@ test('SQLite fixture keeps offline builds, activity, artifacts and chat scoped t
       }
     })
     const played = await workspaceApi.request(
-      `/api/machine/tasks/${target.id}/build`,
+      '/api/workspace/plugins/core/tools/task_start',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: '{}',
+        body: JSON.stringify({ taskId: target.id }),
       },
       { service },
     )
