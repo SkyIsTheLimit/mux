@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { gitCommand, localFolderPath } from "@mux/protocol";
+import { gitCommand, localFolderPath, newFolder } from "@mux/protocol";
 import type { Run } from "@mux/protocol";
 import type { createProjects } from "./service.ts";
 
@@ -22,6 +22,19 @@ export function projectRoutes(
           { error: "Mux couldn’t read that folder. Choose another folder." },
           422,
         );
+      }
+    })
+    .post("/folders", async (c) => {
+      const input = newFolder.safeParse(await c.req.json().catch(() => null));
+      if (!input.success)
+        return c.json({ error: "Choose a parent and a single valid folder name." }, 400);
+      try {
+        const { path, name } = input.data;
+        return c.json(await projects.createFolder(path, name), 201);
+      } catch (error) {
+        if (error instanceof Error && "code" in error && error.code === "EEXIST")
+          return c.json({ error: "That name is already in use." }, 409);
+        return c.json({ error: "Mux couldn’t create that folder." }, 422);
       }
     })
     .post("/git", async (c) => {

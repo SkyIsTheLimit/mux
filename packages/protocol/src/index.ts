@@ -251,10 +251,16 @@ export const orchestratorChat = z.object({
   error: z.string(),
 });
 export const localFolderPath = z.string().min(1).max(4096);
+export const folderName = z.string().min(1).max(255)
+  .refine((name) => name === name.trim() && !name.startsWith("."))
+  .refine((name) => !/[\\/<>:"|?*\x00-\x1f]/.test(name) && !name.endsWith("."))
+  .refine((name) => !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name));
+export const newFolder = z.object({ path: localFolderPath, name: folderName });
+export const folderEntry = z.object({ name: z.string(), path: localFolderPath });
 export const folderListing = z.object({
   path: localFolderPath,
   parent: localFolderPath.nullable(),
-  folders: z.array(z.object({ name: z.string(), path: localFolderPath })),
+  folders: z.array(folderEntry),
 });
 export type FolderListing = z.infer<typeof folderListing>;
 
@@ -275,6 +281,7 @@ export const projectOption = z.object({
         id: z.uuid(),
         localPath: localFolderPath,
         machine: z.string().optional(),
+        machineId: z.uuid().optional(),
         online: z.boolean().optional(),
       }),
     )

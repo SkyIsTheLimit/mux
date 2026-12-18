@@ -266,6 +266,7 @@ export async function listProjects(
         id: string
         localPath: string
         machine: string
+        machineId: string
         online?: boolean
       }[]
     }
@@ -287,6 +288,7 @@ export async function listProjects(
           id,
           localPath,
           machine: machine.name,
+          machineId: machine.id,
           online: isOnline?.(machine.id),
         })
     options.set(project.id, option)

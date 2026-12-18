@@ -2,6 +2,7 @@ import {
   codingArtifact,
   codingModelCatalog,
   customWorker,
+  folderEntry,
   folderListing,
   gatewaySnapshot,
   rawRunSessionPage,
@@ -45,6 +46,8 @@ export function gatewayClient(
             : '/folders?' + new URLSearchParams({ path }),
         ),
       ),
+    createFolder: async (path: string, name: string) =>
+      folderEntry.parse(await request('/folders', { path, name })),
     project: async (path: string) =>
       gatewaySnapshot.parse(await request('/projects', { path })),
     session: async (

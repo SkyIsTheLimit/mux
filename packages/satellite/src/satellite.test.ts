@@ -135,12 +135,30 @@ test("browses directories without returning files and adds an existing folder", 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  const create = (name: string, path = home) =>
+    app.request("/folders", post({ path, name }));
+  for (const name of ["", " ", ".", "..", ".hidden-child", "../escape", "a/b", "a\\b", "/tmp", "nul", "bad\0name"]) {
+    assert.equal((await create(name)).status, 400, name);
+  }
+  assert.equal((await create("notes.txt")).status, 409);
+  assert.equal((await create("child", file)).status, 422);
+  assert.equal((await create("child", join(home, "missing"))).status, 422);
+  assert.equal((await create("child", "relative")).status, 422);
+  const created = await create("Release notes");
+  assert.equal(created.status, 201);
+  const child = join(realpathSync(home), "Release notes");
+  assert.deepEqual(await created.json(), { name: "Release notes", path: child });
+  assert.equal((await create("Release notes")).status, 409);
   const input = {
     id: crypto.randomUUID(),
     taskId: crypto.randomUUID(),
     prompt: "Read README",
     localPath: realpathSync(project),
   };
+  assert.equal(
+    (await app.request("/runs", post({ ...input, localPath: child }))).status,
+    409,
+  );
   assert.equal((await app.request("/runs", post(input))).status, 409);
   assert.equal(
     (await app.request("/projects", post({ path: file }))).status,

@@ -1,12 +1,17 @@
 import { Hono } from 'hono'
-import { gitCommand, localFolderPath, projectId } from '@mux/protocol'
+import {
+  gitCommand,
+  localFolderPath,
+  newFolder,
+  projectId,
+} from '@mux/protocol'
 import { noCache } from './context.ts'
 import type { WorkspaceApi } from './context.ts'
 
 export const projectRoutes = new Hono<WorkspaceApi>()
   .get('/folders', async (c) => {
     const path = localFolderPath.optional().safeParse(c.req.query('path'))
-    const machine = projectId.optional().safeParse(c.req.query('machineId'))
+    const machine = projectId.safeParse(c.req.query('machineId'))
     if (!path.success || !machine.success)
       return c.json({ error: 'Choose a folder and Satellite.' }, 400)
     return c.json(
@@ -15,10 +20,22 @@ export const projectRoutes = new Hono<WorkspaceApi>()
       noCache,
     )
   })
+  .post('/folders', async (c) => {
+    const input = newFolder
+      .extend({ machineId: projectId })
+      .safeParse(await c.req.json().catch(() => null))
+    if (!input.success)
+      return c.json(
+        { error: 'Choose a Satellite, parent and valid folder name.' },
+        400,
+      )
+    const { path, name, machineId } = input.data
+    return c.json(await c.env.service.createFolder(path, name, machineId), 201)
+  })
   .post('/projects', async (c) => {
     const body = await c.req.json().catch(() => null)
     const path = localFolderPath.safeParse(body?.path)
-    const machine = projectId.optional().safeParse(body?.machineId)
+    const machine = projectId.safeParse(body?.machineId)
     const project = projectId.optional().safeParse(body?.projectId)
     if (!path.success || !machine.success || !project.success)
       return c.json({ error: 'Choose a Satellite and folder.' }, 400)

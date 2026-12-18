@@ -17,23 +17,18 @@ import {
 } from './db/coding-runs.server.ts'
 import { machines } from './db/schema/schema.ts'
 import { centralDispatch } from './central-dispatch.server.ts'
-import { satelliteClient } from './satellites.server.ts'
+import { satelliteClient as connectedSatellite } from './satellites.server.ts'
 
-export function createMachineProjects(db: Database, workspaceId: string) {
+export function createMachineProjects(
+  db: Database,
+  workspaceId: string,
+  satelliteClient = connectedSatellite,
+) {
   const selected = () => readSelectedProject(db, workspaceId)
-  async function connected(machineId?: string) {
-    const entries = await db.select({ id: machines.id }).from(machines)
-    const preferred = machineId ?? (await selected())?.machine.id
-    const id =
-      preferred && satelliteClient(preferred)
-        ? preferred
-        : machineId
-          ? undefined
-          : entries.find((entry) => satelliteClient(entry.id))?.id
-    const client = id && satelliteClient(id)
-    if (!id || !client)
-      throw new GatewayRejected('Connect a Satellite to browse or add folders.')
-    return { id, client }
+  function connected(machineId: string) {
+    const client = satelliteClient(machineId)
+    if (!client) throw new GatewayRejected('Choose a connected Satellite.')
+    return client
   }
 
   return {
@@ -59,15 +54,18 @@ export function createMachineProjects(db: Database, workspaceId: string) {
         runs: await readRuns(db, workspaceId, project?.id),
       }
     },
-    async folders(path?: string, machineId?: string) {
-      return (await connected(machineId)).client.folders(path)
+    folders(path: string | undefined, machineId: string) {
+      return connected(machineId).folders(path)
     },
-    async addProject(path: string, machineId?: string, projectId?: string) {
-      const { client, id } = await connected(machineId)
+    createFolder(path: string, name: string, machineId: string) {
+      return connected(machineId).createFolder(path, name)
+    },
+    async addProject(path: string, machineId: string, projectId?: string) {
+      const client = connected(machineId)
       const added = await registerProject(
         db,
         workspaceId,
-        id,
+        machineId,
         await client.project(path),
         projectId,
       )
