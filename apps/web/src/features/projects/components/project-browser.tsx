@@ -7,9 +7,8 @@ import {
   CircleAlertIcon,
   FolderIcon,
   FolderPlusIcon,
-  MonitorIcon,
 } from 'lucide-react'
-import type { FolderListing, Machine } from '@mux/protocol'
+import type { Machine } from '@mux/protocol'
 import { Alert, AlertDescription } from '@mux/ui/alert'
 import { Button } from '@mux/ui/button'
 import {
@@ -19,16 +18,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@mux/ui/empty'
-import { NativeSelect, NativeSelectOption } from '@mux/ui/native-select'
-import { Spinner } from '@mux/ui/spinner'
-import { ProjectFolderList } from './project-folder-list'
+import { AddProject } from './add-project'
 
 type ProjectSelectorProps = {
-  connection?: Pick<Machine, 'projects' | 'machines' | 'projectId'>
+  connection?: Pick<Machine, 'projects' | 'projectId'>
   backButtonRef?: Ref<HTMLButtonElement>
   onClose: () => void
-  onListFolders: (path?: string, machineId?: string) => Promise<FolderListing>
-  onAdd: (path: string, machineId?: string, projectId?: string) => Promise<void>
   onSelect: (id: string) => Promise<void>
 }
 
@@ -36,51 +31,31 @@ export function ProjectBrowser({
   connection,
   backButtonRef,
   onClose,
-  onListFolders,
-  onAdd,
   onSelect,
 }: ProjectSelectorProps) {
-  const [listing, setListing] = useState<FolderListing>()
-  const [pending, setPending] = useState<'folder' | 'project'>()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [adding, setAdding] = useState(false)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const scrollArea = useRef<HTMLElement>(null)
   const projects = connection?.projects ?? []
-  const machines = connection?.machines ?? []
-  const [chosenMachine, setChosenMachine] = useState('')
-  const [linkedProject, setLinkedProject] = useState('')
-  const machine =
-    machines.find(({ id }) => id === chosenMachine) ??
-    machines.find(({ online }) => online)
 
-  async function execute(
-    kind: NonNullable<typeof pending>,
-    action: () => Promise<void>,
-  ) {
-    setPending(kind)
+  async function select(id: string) {
+    setPending(true)
     setError('')
     try {
-      await action()
+      await onSelect(id)
+      onClose()
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Mux couldn’t complete that request.',
+        cause instanceof Error ? cause.message : 'Could not select project.',
       )
     } finally {
-      setPending(undefined)
+      setPending(false)
     }
-  }
-
-  function browse(path?: string) {
-    return execute('folder', async () => {
-      setListing(await onListFolders(path, machine?.id))
-      scrollArea.current?.scrollTo(0, 0)
-    })
   }
 
   return (
     <section
-      ref={scrollArea}
       aria-labelledby="projects-heading"
       className="min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-6 sm:py-10"
     >
@@ -91,70 +66,31 @@ export function ProjectBrowser({
               ref={backButtonRef}
               size="icon-lg"
               variant="ghost"
-              aria-label={listing ? 'Back to projects' : 'Back to workspace'}
-              disabled={Boolean(pending)}
-              onClick={() => {
-                if (!listing) return onClose()
-                setListing(undefined)
-                setError('')
-              }}
+              aria-label="Back to workspace"
+              disabled={pending}
+              onClick={onClose}
             >
               <ArrowLeftIcon />
             </Button>
             <h1 id="projects-heading" className="text-xl font-semibold">
-              {listing ? 'Choose a folder' : 'Projects'}
+              Projects
             </h1>
           </div>
-          {listing ? (
-            <Button
-              size="lg"
-              disabled={Boolean(pending)}
-              onClick={() =>
-                void execute('project', async () => {
-                  await onAdd(
-                    listing.path,
-                    machine?.id,
-                    linkedProject || undefined,
-                  )
-                  onClose()
-                })
-              }
-            >
-              {pending === 'project' && <Spinner data-icon="inline-start" />}
-              Add this folder
-            </Button>
-          ) : (
-            <Button
-              size="lg"
-              disabled={Boolean(pending) || !machine?.online}
-              onClick={() => void browse()}
-            >
-              {pending === 'folder' ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <FolderPlusIcon data-icon="inline-start" />
-              )}
-              Add project
-            </Button>
-          )}
-        </div>
-        {!listing && machines.length > 0 && (
-          <NativeSelect
-            aria-label="Satellite"
-            value={machine?.id ?? ''}
-            onChange={(event) => setChosenMachine(event.target.value)}
+          <Button
+            ref={trigger}
+            size="lg"
+            disabled={pending}
+            onClick={() => {
+              setError('')
+              setAdding(true)
+            }}
           >
-            {!machine && (
-              <NativeSelectOption value="" disabled>
-                Choose a Satellite
-              </NativeSelectOption>
-            )}
-            {machines.map(({ id, name, online }) => (
-              <NativeSelectOption key={id} value={id}>
-                {name} · {online ? 'Online' : 'Offline'}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <FolderPlusIcon data-icon="inline-start" />
+            Add Project
+          </Button>
+        </div>
+        {adding && (
+          <AddProject finalFocus={trigger} onClose={() => setAdding(false)} />
         )}
         {error && (
           <Alert variant="destructive">
@@ -162,40 +98,7 @@ export function ProjectBrowser({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        {!machine?.online && !listing && (
-          <Alert>
-            <MonitorIcon />
-            <AlertDescription>
-              Connect your machine to add a project.
-            </AlertDescription>
-          </Alert>
-        )}
-        {listing && projects.length > 0 && (
-          <NativeSelect
-            aria-label="Link folder to project"
-            value={linkedProject}
-            disabled={Boolean(pending)}
-            onChange={(event) => setLinkedProject(event.target.value)}
-          >
-            <NativeSelectOption value="">
-              Create a new project
-            </NativeSelectOption>
-            {projects.map(({ id, name }) => (
-              <NativeSelectOption key={id} value={id}>
-                Link to {name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        )}
-        {listing ? (
-          <ProjectFolderList
-            listing={listing}
-            machineName={machine?.name}
-            loading={pending === 'folder'}
-            disabled={Boolean(pending)}
-            browse={browse}
-          />
-        ) : projects.length ? (
+        {projects.length ? (
           <ul aria-label="Projects" className="flex flex-col gap-1">
             {projects.map((project) => (
               <li key={project.id}>
@@ -207,13 +110,8 @@ export function ProjectBrowser({
                   aria-current={
                     connection?.projectId === project.id ? 'true' : undefined
                   }
-                  disabled={Boolean(pending)}
-                  onClick={() =>
-                    void execute('project', async () => {
-                      await onSelect(project.id)
-                      onClose()
-                    })
-                  }
+                  disabled={pending}
+                  onClick={() => void select(project.id)}
                 >
                   <FolderIcon data-icon="inline-start" />
                   <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">

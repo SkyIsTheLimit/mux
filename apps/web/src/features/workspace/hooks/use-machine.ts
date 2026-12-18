@@ -2,7 +2,6 @@ import { machineQuery, machineKey } from '../queries/workspace-queries'
 import { useState } from 'react'
 import { useWorkspaceClient } from '@/features/workspace/hooks/use-workspace-request'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { folderListing } from '@mux/protocol'
 import { useTaskMutations } from '../mutations/use-task-mutations'
 import type { Control, ProjectLink, PromptImage } from '@mux/protocol'
 
@@ -64,25 +63,19 @@ export function useMachine() {
     sentMessageId,
     refresh,
     dismissError: () => setActionError(''),
-    listFolders: (path?: string, machineId?: string) =>
-      queryClient.query({
-        queryKey: ['machine-folders', workspaceKey, machineId, path],
-        queryFn: async ({ signal }) => {
-          const query = new URLSearchParams()
-          if (path) query.set('path', path)
-          if (machineId) query.set('machineId', machineId)
-          return folderListing.parse(
-            await request('folders?' + query, undefined, 'GET', signal),
-          )
-        },
-      }),
-    addProject: async (
-      path: string,
-      machineId?: string,
-      projectId?: string,
-    ) => {
+    addProject: async (path: string, machineId: string, projectId?: string) => {
       await request('projects', { path, machineId, projectId })
       await refresh()
+      const current = queryClient.getQueryData(machineQuery(workspace).queryKey)
+      const project = current?.projects?.find(
+        ({ id }) => id === (projectId ?? current.projectId),
+      )
+      const target = project?.worktrees?.find(
+        (tree) => tree.machineId === machineId && tree.localPath === path,
+      )
+      if (!project || !target)
+        throw new Error('Project added. Refresh to load its selection.')
+      return { projectId: project.id, worktreeId: target.id }
     },
     selectProject: async (id: string) => {
       await request('projects/select', { id })

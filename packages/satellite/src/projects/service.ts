@@ -4,7 +4,7 @@ import type { GitCommand } from "@mux/protocol";
 import { runGit } from "./git.ts";
 import { discoverCheckout } from "./checkout.ts";
 import type { discoverWorktrees } from "./worktrees.ts";
-import { listFolders, resolveDirectory } from "./folders.ts";
+import { createFolder, listFolders, resolveDirectory } from "./folders.ts";
 
 export function createProjects(
   folder: string,
@@ -54,6 +54,7 @@ export function createProjects(
       checkout: checkout ?? null,
     }),
     listFolders,
+    createFolder,
     register,
     includesWorktree,
     async git(path: string, command: GitCommand) {

@@ -107,8 +107,9 @@ export async function createWorkspaceService(
     createTask: (input: NewTask) =>
       serial(() => createTask(db, workspaceId, input)),
     folders: machine.folders,
+    createFolder: machine.createFolder,
     git: machine.git,
-    addProject: (path: string, machineId?: string, projectId?: string) =>
+    addProject: (path: string, machineId: string, projectId?: string) =>
       serial(() => machine.addProject(path, machineId, projectId)),
     chooseProject: (id: string) => serial(() => machine.chooseProject(id)),
     responders: chat.responders,

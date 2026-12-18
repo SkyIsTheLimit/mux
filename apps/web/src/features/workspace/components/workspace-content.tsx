@@ -16,6 +16,7 @@ import { Button } from '@mux/ui/button'
 import { CircleAlertIcon } from 'lucide-react'
 import { useActiveWorkspace } from '@/features/workspace/hooks/use-workspace-request'
 import { MuxAvatar } from './mux-avatar'
+import { AddProject } from '../../projects/components/add-project'
 import { ProjectBrowser } from '../../projects/components/project-browser'
 import { Spinner } from '@mux/ui/spinner'
 import { WorkspacePanel } from './workspace-panel'
@@ -30,6 +31,8 @@ export function WorkspaceContent() {
   const { workspaceKey } = useActiveWorkspace()
   const mobile = useMobile()
   const [projectsOpen, setProjectsOpen] = useState(false)
+  const [addingProject, setAddingProject] = useState(false)
+  const projectSelect = useRef<HTMLSelectElement>(null)
   const projectBrowserTrigger = useRef<HTMLButtonElement>(null)
   const projectBackButton = useRef<HTMLButtonElement>(null)
   const { draft, draftMentions, setDraft, clearSentDraft } =
@@ -86,13 +89,18 @@ export function WorkspaceContent() {
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-background max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:h-[var(--mux-viewport-bottom,100dvh)]">
+      {addingProject && (
+        <AddProject
+          finalFocus={projectSelect}
+          onClose={() => setAddingProject(false)}
+          onAdded={link.select}
+        />
+      )}
       {projectsOpen && (
         <ProjectBrowser
           connection={connection}
           backButtonRef={projectBackButton}
           onClose={() => setProjectsOpen(false)}
-          onListFolders={machine.listFolders}
-          onAdd={machine.addProject}
           onSelect={machine.selectProject}
         />
       )}
@@ -166,6 +174,8 @@ export function WorkspaceContent() {
               {link.open && (
                 <div className="mx-auto w-full md:max-w-[389px]">
                   <LinkedProjectSelector
+                    ref={projectSelect}
+                    onAdd={() => setAddingProject(true)}
                     projects={projects}
                     selection={link}
                     onSelect={link.select}

@@ -728,3 +728,331 @@ it('restores structured mentions after reload and blocks sending if a bot is no 
     ),
   )
 })
+
+function delayedResponse() {
+  let resolve!: (response: Response) => void
+  const promise = new Promise<Response>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+const satellites = [
+  { id: crypto.randomUUID(), name: 'Atlas', online: true },
+  { id: crypto.randomUUID(), name: 'Birch', online: true },
+  { id: crypto.randomUUID(), name: 'Offline', online: false },
+]
+const [atlas, birch] = satellites
+const listing = (name: string) =>
+  Response.json({
+    path: '/same',
+    parent: '/',
+    folders: [{ name, path: '/same/' + name }],
+  })
+
+async function openPicker(initial: Machine) {
+  openWorkspace('workspace-a', initial)
+  fireEvent.click(screen.getByRole('button', { name: 'Link project' }))
+  fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), {
+    target: { value: 'add' },
+  })
+  return within(await screen.findByRole('dialog', { name: 'Add Project' }))
+}
+
+function chooseSatellite(picker: ReturnType<typeof within>, id: string) {
+  fireEvent.change(picker.getByRole('combobox', { name: 'Satellite' }), {
+    target: { value: id },
+  })
+}
+
+function createChild(picker: ReturnType<typeof within>, name: string) {
+  fireEvent.click(picker.getByRole('button', { name: 'New folder' }))
+  fireEvent.change(picker.getByRole('textbox', { name: 'Folder name' }), {
+    target: { value: name },
+  })
+  fireEvent.click(picker.getByRole('button', { name: 'Create' }))
+}
+
+it('ignores a delayed folder listing after switching Satellites', async () => {
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: false }),
+  )
+  const initial = { ...snapshot, machines: satellites }
+  const slow = delayedResponse()
+  const fetch = vi.fn(async (url: string) => {
+    if (url === '/api/workspace/folders?machineId=' + atlas.id)
+      return slow.promise
+    if (url === '/api/workspace/folders?machineId=' + birch.id)
+      return listing('B only')
+    return Response.json(initial)
+  })
+  vi.stubGlobal('fetch', fetch)
+  const picker = await openPicker(initial)
+  expect(picker.queryByRole('option', { name: /Offline/ })).toBeNull()
+  expect(fetch.mock.calls.some(([url]) => url.includes('folders'))).toBe(false)
+  expect(
+    picker.getByRole<HTMLButtonElement>('button', { name: 'Add project' })
+      .disabled,
+  ).toBe(true)
+  chooseSatellite(picker, atlas.id)
+  expect(fetch.mock.calls.some(([url]) => url.includes(atlas.id))).toBe(true)
+  chooseSatellite(picker, birch.id)
+  await picker.findByText('B only')
+  await act(async () => slow.resolve(listing('A only')))
+  expect(picker.queryByText('A only')).toBeNull()
+  expect(picker.getByText('B only')).toBeTruthy()
+})
+
+it('keeps late Create on A isolated, selects a new child on B, and links only after Add', async () => {
+  const projectId = crypto.randomUUID()
+  const path = '/same/child'
+  const trees = satellites.slice(0, 2).map((machine) => ({
+    id: crypto.randomUUID(),
+    localPath: path,
+    machineId: machine.id,
+    machine: machine.name,
+  }))
+  const project = {
+    id: projectId,
+    name: 'Example',
+    path,
+    machine: 'Atlas',
+    worktrees: trees.slice(0, 1),
+  }
+  let current: Machine = {
+    ...snapshot,
+    machines: satellites,
+    projects: [project],
+  }
+  const slow = delayedResponse()
+  const posts: unknown[] = []
+  const child = () => Response.json({ name: 'child', path }, { status: 201 })
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      const body = JSON.parse(String(init.body))
+      posts.push([url, body])
+      if (url === '/api/workspace/folders')
+        return body.machineId === atlas.id ? slow.promise : child()
+      current = {
+        ...current,
+        projectId,
+        projects: [{ ...project, worktrees: trees }],
+      }
+      return new Response(null, { status: 204 })
+    }
+    if (url.includes('folders?'))
+      return listing(url.includes(atlas.id) ? 'Atlas row' : 'Birch row')
+    return Response.json(current)
+  })
+  const picker = await openPicker(current)
+  chooseSatellite(picker, atlas.id)
+  await picker.findByText('Atlas row')
+  createChild(picker, 'child')
+  expect(posts).toEqual([
+    [
+      '/api/workspace/folders',
+      { machineId: atlas.id, path: '/same', name: 'child' },
+    ],
+  ])
+  chooseSatellite(picker, birch.id)
+  await picker.findByText('Birch row')
+  await act(async () => slow.resolve(child()))
+  expect(picker.queryByText('child')).toBeNull()
+  expect(picker.getByText('/same')).toBeTruthy()
+  fireEvent.change(
+    picker.getByRole('combobox', { name: 'Link folder to project' }),
+    { target: { value: projectId } },
+  )
+  createChild(picker, 'child')
+  const selected = await picker.findByRole('button', {
+    name: 'child',
+    pressed: true,
+  })
+  await waitFor(() => expect(document.activeElement).toBe(selected))
+  expect(picker.queryByRole('textbox')).toBeNull()
+  expect(picker.getByText('Birch row')).toBeTruthy()
+  expect(picker.getByText(path)).toBeTruthy()
+  expect(posts).toHaveLength(2)
+  expect(posts[1]).toEqual([
+    '/api/workspace/folders',
+    { machineId: birch.id, path: '/same', name: 'child' },
+  ])
+  fireEvent.click(picker.getByRole('button', { name: 'Add project' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Add Project' })).toBeNull(),
+  )
+  expect(posts[2]).toEqual([
+    '/api/workspace/projects',
+    { machineId: birch.id, path, projectId },
+  ])
+  expect(
+    screen.getByRole<HTMLSelectElement>('combobox', { name: 'Worktree' }).value,
+  ).toBe(trees[1].id)
+})
+
+it('separates selecting from opening and restores the picker trigger on cancel', async () => {
+  const initial = { ...snapshot, machines: satellites }
+  const calls: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (!url.includes('folders?')) return Response.json(initial)
+    calls.push(url)
+    return url.includes('path=')
+      ? Response.json({ path: '/same/repo', parent: '/same', folders: [] })
+      : listing('repo')
+  })
+  const picker = await openPicker(initial)
+  chooseSatellite(picker, atlas.id)
+  fireEvent.click(await picker.findByRole('button', { name: 'repo' }))
+  expect(picker.getByText('/same/repo')).toBeTruthy()
+  expect(calls).toHaveLength(1)
+  fireEvent.click(picker.getByRole('button', { name: 'Open repo' }))
+  await picker.findByText('No subfolders.')
+  expect(document.activeElement).toBe(
+    picker.getByRole('list', { name: 'Folders' }),
+  )
+  expect(
+    picker.getByRole('button', { name: 'same (parent folder)' }),
+  ).toBeTruthy()
+  expect(calls[1]).toBe(
+    '/api/workspace/folders?machineId=' + atlas.id + '&path=%2Fsame%2Frepo',
+  )
+  fireEvent.click(picker.getByRole('button', { name: 'New folder' }))
+  fireEvent.change(picker.getByRole('textbox', { name: 'Folder name' }), {
+    target: { value: '.hidden' },
+  })
+  fireEvent.click(picker.getByRole('button', { name: 'Create' }))
+  expect(picker.getByRole('alert').textContent).toMatch(/valid folder name/)
+  expect(calls).toHaveLength(2)
+  fireEvent.click(picker.getByRole('button', { name: 'Cancel new folder' }))
+  expect(picker.getByText('No subfolders.')).toBeTruthy()
+  fireEvent.click(picker.getByRole('button', { name: 'Close' }))
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('combobox', { name: 'Project' }),
+    ),
+  )
+})
+
+it('merges late creates after returning to Atlas without changing the newer selection', async () => {
+  const initial = { ...snapshot, machines: satellites }
+  const first = delayedResponse()
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      const { name } = JSON.parse(String(init.body))
+      if (name === 'first') return first.promise
+      return Response.json({ name, path: '/same/' + name })
+    }
+    if (url.includes('folders?'))
+      return listing(url.includes(atlas.id) ? 'A' : 'B')
+    return Response.json(initial)
+  })
+  const picker = await openPicker(initial)
+  chooseSatellite(picker, atlas.id)
+  await picker.findByText('A')
+  createChild(picker, 'first')
+  chooseSatellite(picker, birch.id)
+  await picker.findByText('B')
+  chooseSatellite(picker, atlas.id)
+  await picker.findByText('A')
+  createChild(picker, 'second')
+  await picker.findByRole('button', { name: 'second', pressed: true })
+  await act(async () =>
+    first.resolve(Response.json({ name: 'first', path: '/same/first' })),
+  )
+  await picker.findByRole('button', { name: 'first', pressed: false })
+  expect(
+    picker.getByRole('button', { name: 'second', pressed: true }),
+  ).toBeTruthy()
+  expect(picker.getByText('/same/second')).toBeTruthy()
+})
+
+it('preserves the created child across a resize and links the explicit project sharing its worktree', async () => {
+  const media = Object.assign(new EventTarget(), { matches: true })
+  vi.stubGlobal('matchMedia', () => media)
+  const path = '/same/repo/app'
+  const shared = {
+    id: crypto.randomUUID(),
+    machineId: atlas.id,
+    machine: atlas.name,
+    localPath: path,
+  }
+  const other = {
+    id: crypto.randomUUID(),
+    machineId: birch.id,
+    machine: birch.name,
+    localPath: '/other/app',
+  }
+  const first = {
+    id: crypto.randomUUID(),
+    name: 'First',
+    machine: atlas.name,
+    path,
+    worktrees: [shared],
+  }
+  const linked = {
+    id: crypto.randomUUID(),
+    name: 'Linked',
+    machine: birch.name,
+    path: other.localPath,
+    worktrees: [other],
+  }
+  let current: Machine = {
+    ...snapshot,
+    machines: satellites,
+    projectId: first.id,
+    projects: [first, linked],
+  }
+  const posts: unknown[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      posts.push(JSON.parse(String(init.body)))
+      if (url.endsWith('/folders')) return Response.json({ name: 'app', path })
+      current = {
+        ...current,
+        projects: [first, { ...linked, worktrees: [other, shared] }],
+      }
+      return new Response(null, { status: 204 })
+    }
+    if (url.includes('path='))
+      return Response.json({ path: '/same/repo', parent: '/same', folders: [] })
+    if (url.includes('folders?')) return listing('repo')
+    return Response.json(current)
+  })
+  const picker = await openPicker(current)
+  chooseSatellite(picker, atlas.id)
+  fireEvent.click(await picker.findByRole('button', { name: 'Open repo' }))
+  await picker.findByText('No subfolders.')
+  createChild(picker, 'app')
+  await picker.findByRole('button', { name: 'app', pressed: true })
+  fireEvent.change(
+    picker.getByRole('combobox', { name: 'Link folder to project' }),
+    { target: { value: linked.id } },
+  )
+  act(() => {
+    media.matches = false
+    media.dispatchEvent(new Event('change'))
+  })
+  const desktop = within(
+    await screen.findByRole('dialog', { name: 'Add Project' }),
+  )
+  expect(
+    desktop.getByRole('button', { name: 'app', pressed: true }),
+  ).toBeTruthy()
+  expect(desktop.getByText(path)).toBeTruthy()
+  fireEvent.click(desktop.getByRole('button', { name: 'Add project' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Add Project' })).toBeNull(),
+  )
+  expect(posts).toEqual([
+    { machineId: atlas.id, path: '/same/repo', name: 'app' },
+    { machineId: atlas.id, path, projectId: linked.id },
+  ])
+  expect(
+    screen.getByRole<HTMLSelectElement>('combobox', { name: 'Project' }).value,
+  ).toBe(linked.id)
+  expect(
+    screen.getByRole<HTMLSelectElement>('combobox', { name: 'Worktree' }).value,
+  ).toBe(shared.id)
+  expect(screen.getByRole('option', { name: 'Atlas · app' })).toBeTruthy()
+  expect(screen.getByRole('option', { name: 'Birch · app' })).toBeTruthy()
+})
